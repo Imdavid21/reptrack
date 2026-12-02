@@ -15,3 +15,5 @@
 - [x] MCP get_energy_balance + target percentages in get_day_summary
 - [x] MCP v2: workout context, planned workouts with Start in app, day summary, deletes + undo, idempotency, typed errors
 - [ ] Publish so the hosted assistant connection serves MCP v2 (waiting on user)
+
+- [x] Fix finished-workout overlaps, compare matched previous/current exercises, and explain score reasons

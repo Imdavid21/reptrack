@@ -27,6 +27,10 @@ import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/button';
+import { matchWorkoutExercises } from '@/lib/workoutComparison';
+import { getCanonicalName } from '@/lib/exerciseMatching';
+import { stripSetSuffix } from '@/lib/exerciseClassification';
 
 interface InlineEdit {
   id: string;
@@ -48,15 +52,20 @@ type DetailSet = {
 };
 
 function baseName(name: string) {
-  return name.replace(/ \(Set \d+\)$/, '').trim();
+  return stripSetSuffix(name).trim();
 }
 
 function groupSets(sets: DetailSet[]) {
-  return sets.reduce((acc, set) => {
+  const groups: Record<string, DetailSet[]> = {};
+  const labels = new Map<string, string>();
+  for (const set of sets) {
     const name = baseName(set.name);
-    (acc[name] ||= []).push(set);
-    return acc;
-  }, {} as Record<string, DetailSet[]>);
+    const identity = getCanonicalName(name).toLowerCase();
+    const label = labels.get(identity) ?? name;
+    labels.set(identity, label);
+    (groups[label] ||= []).push(set);
+  }
+  return groups;
 }
 
 function setScore(set: DetailSet) {
@@ -71,10 +80,10 @@ function bestSet(sets: DetailSet[]) {
 }
 
 function bestLabel(set: DetailSet | null) {
-  if (!set) return '—';
+  if (!set) return 'Not logged';
   const weight = Number.parseFloat(set.actual_weight || '0') || 0;
   const reps = Number.parseFloat(set.actual_reps || '0') || 0;
-  return weight > 0 ? `${Number(weight.toFixed(2))} × ${Number(reps.toFixed(0))}` : `${Number(reps.toFixed(0))} reps`;
+  return weight > 0 ? `${Number(weight.toFixed(2))} kg × ${Number(reps.toFixed(0))}` : `${Number(reps.toFixed(0))} reps`;
 }
 
 function volume(sets: DetailSet[]) {
@@ -111,7 +120,7 @@ export default function WorkoutDetail() {
     if (!workout) return null;
     const currentTime = new Date((workout as typeof workout & { completed_at?: string; created_at?: string }).completed_at || workout.created_at).getTime();
     const candidates = workouts.filter(candidate => {
-      if (candidate.id === workout.id || candidate.day_name !== workout.day_name || !candidate.completed_at) return false;
+      if (candidate.id === workout.id || candidate.day_name.toLowerCase() !== workout.day_name.toLowerCase() || !candidate.completed_at) return false;
       if ((candidate as typeof candidate & { is_skipped?: boolean }).is_skipped) return false;
       return new Date(candidate.completed_at).getTime() < currentTime;
     });
@@ -130,6 +139,8 @@ export default function WorkoutDetail() {
   const grouped = useMemo(() => workout ? groupSets(workout.exercises as DetailSet[]) : {}, [workout]);
   const previousGrouped = useMemo(() => previousDetails.workout ? groupSets(previousDetails.workout.exercises as DetailSet[]) : {}, [previousDetails.workout]);
 
+  const exerciseMatches = useMemo(() => matchWorkoutExercises(grouped, previousGrouped), [grouped, previousGrouped]);
+
   const comparison = useMemo(() => {
     if (!workout) return null;
     const currentSets = workout.exercises as DetailSet[];
@@ -138,11 +149,10 @@ export default function WorkoutDetail() {
     const previousDuration = Math.round(Number((previousDetails.workout as typeof previousDetails.workout & { workout_duration_minutes?: number } | null)?.workout_duration_minutes || 0));
     const currentVolume = volume(currentSets);
     const previousVolume = previousSets ? volume(previousSets) : 0;
-    const wins = Object.entries(grouped).filter(([name, sets]) => {
-      const before = previousGrouped[name];
-      if (!before?.length) return false;
-      const currentBest = bestSet(sets);
-      const previousBest = bestSet(before);
+    const wins = exerciseMatches.filter(match => {
+      if (match.kind !== 'same' && match.kind !== 'comparable') return false;
+      const currentBest = bestSet(match.current);
+      const previousBest = bestSet(match.previous);
       return !!currentBest && !!previousBest && setScore(currentBest) > setScore(previousBest) * 1.002;
     }).length;
     return {
@@ -155,7 +165,7 @@ export default function WorkoutDetail() {
       volumeChange: percentChange(currentVolume, previousVolume),
       wins,
     };
-  }, [workout, previousDetails.workout, grouped, previousGrouped]);
+  }, [workout, previousDetails.workout, exerciseMatches]);
 
   const { preferences } = useUserPreferences();
   const { user } = useAuth();
@@ -164,7 +174,8 @@ export default function WorkoutDetail() {
     queryKey: ['workout-detail-sleep', user?.id, workoutDate],
     enabled: Boolean(user?.id && workoutDate),
     queryFn: async () => {
-      const { data } = await supabase.from('daily_metrics').select('sleep_hours').eq('user_id', user!.id).eq('date', workoutDate!).maybeSingle();
+      if (!user?.id || !workoutDate) return null;
+      const { data } = await supabase.from('daily_metrics').select('sleep_hours').eq('user_id', user.id).eq('date', workoutDate).maybeSingle();
       const hours = data?.sleep_hours as number | null | undefined;
       return hours && hours > 0 ? hours : null;
     },
@@ -300,7 +311,7 @@ export default function WorkoutDetail() {
   const duration = Math.round(Number((workout as typeof workout & { workout_duration_minutes?: number }).workout_duration_minutes || 0));
 
   return <MainLayout showBack={!completedMode} backTo="/app/progress/history" hideNav={completedMode} wide>
-    <div className="mx-auto w-full max-w-[900px] pb-12">
+    <div className="mx-auto w-full min-w-0 max-w-[900px] pb-12">
       {completedMode ? (
         <section className="pt-4 pb-7 border-b border-border">
           <div className="type-eyebrow">Workout complete</div>
@@ -312,7 +323,7 @@ export default function WorkoutDetail() {
             <div><div className="type-caption">Volume</div><div className="text-2xl font-semibold tabular-nums">{comparison?.currentVolume ? comparison.currentVolume.toLocaleString() : '—'}</div></div>
           </div>
           {rating && <div className="mt-5"><SessionRatingCard rating={rating} /></div>}
-          <div className="mt-6 flex gap-2"><button onClick={() => navigate('/app', { replace: true })} className="min-h-14 flex-1 rounded-2xl bg-foreground text-background font-semibold">Done</button><button onClick={() => document.getElementById('workout-review')?.scrollIntoView({ behavior: 'smooth' })} className="min-h-14 flex-1 rounded-2xl border border-border font-semibold">Review workout</button></div>
+          <div className="mt-6 grid grid-cols-2 gap-3"><Button size="lg" onClick={() => navigate('/app', { replace: true })} className="min-w-0">Done</Button><Button size="lg" variant="outline" onClick={() => document.getElementById('workout-review')?.scrollIntoView({ behavior: 'smooth' })} className="min-w-0 whitespace-normal">Review workout</Button></div>
         </section>
       ) : (
         <>
@@ -326,7 +337,7 @@ export default function WorkoutDetail() {
 
 
       {previousDetails.workout && comparison && <section className="py-5 border-b border-border" aria-label={`Comparison with previous ${workout.day_name}`}>
-        <div className="flex items-end justify-between gap-3"><div><div className="type-eyebrow">Vs previous {workout.day_name}</div><div className="type-supporting mt-1">{previousDetails.workout.date}</div></div>{comparison.wins > 0 && <div className="text-sm font-semibold">{comparison.wins} {comparison.wins === 1 ? 'exercise improved' : 'exercises improved'}</div>}</div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold">Session comparison</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Previous: {format(parseDateKey(previousDetails.workout.date), 'MMM d, yyyy')} · Current: {format(parseDateKey(workout.date), 'MMM d, yyyy')}</p></div><Button variant="ghost" size="sm" onClick={() => navigate(`/app/dataroom/workout/${previousDetails.workout?.id}`)}>Previous workout<ChevronRight className="h-4 w-4" /></Button></div>
         <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
           <div><div className="type-caption">Duration</div><div className="text-sm font-semibold tabular-nums">{comparison.currentDuration || '—'} min</div>{comparison.currentDuration && comparison.previousDuration ? <div className="type-caption mt-0.5">{deltaLabel(comparison.currentDuration - comparison.previousDuration, 'min')}</div> : null}</div>
           <div><div className="type-caption">Sets</div><div className="text-sm font-semibold tabular-nums">{comparison.currentSets} vs {comparison.previousSets}</div></div>
@@ -337,14 +348,17 @@ export default function WorkoutDetail() {
 
       {deletedSet && <div className="mt-4 rounded-xl border border-border bg-muted/35 px-3 py-2.5 flex items-center gap-3" role="status"><span className="text-sm flex-1">Set removed.</span><button onClick={undoDeleteSet} className="min-h-10 px-3 rounded-xl text-sm font-semibold flex items-center gap-1.5"><Undo2 className="h-4 w-4"/>Undo</button></div>}
 
-      <div id="workout-review" className="pt-5 divide-y divide-border">
-        {Object.entries(grouped).map(([name, sets]) => {
-          const before = previousGrouped[name] || [];
+      <div id="workout-review" className="scroll-mt-6 pt-5 divide-y divide-border">
+        {exerciseMatches.map(match => {
+          const name = match.currentName;
+          const sets = match.current;
+          const before = match.previous;
+          const comparable = match.kind === 'same' || match.kind === 'comparable';
           const maxRows = Math.max(sets.length, before.length);
           const currentBest = bestSet(sets);
           const previousBest = bestSet(before);
-          const improved = !!currentBest && !!previousBest && setScore(currentBest) > setScore(previousBest) * 1.002;
-          const groupVolumeChange = percentChange(volume(sets), volume(before));
+          const improved = comparable && !!currentBest && !!previousBest && setScore(currentBest) > setScore(previousBest) * 1.002;
+          const groupVolumeChange = comparable ? percentChange(volume(sets), volume(before)) : null;
           return <section key={name} className="py-5 first:pt-0">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -353,27 +367,32 @@ export default function WorkoutDetail() {
               {isEditMode && !renamingGroup && <div className="flex gap-1"><button onClick={() => setRenamingGroup({ baseName: name, value: name })} className="h-10 w-10 rounded-xl text-muted-foreground hover:bg-muted flex items-center justify-center" aria-label={`Rename ${name}`}><Edit2 className="h-4 w-4"/></button><button onClick={() => setGroupToDelete(name)} className="h-10 w-10 rounded-xl text-destructive hover:bg-muted flex items-center justify-center" aria-label={`Delete ${name}`}><Trash2 className="h-4 w-4"/></button></div>}
             </div>
 
-            <div className="mt-4 overflow-x-auto">
-              <div className="min-w-[360px]">
-                <div className="grid grid-cols-[42px_1fr_1fr_42px] gap-2 px-2 pb-2 type-caption"><span>#</span><span>Previous</span><span>Today</span><span></span></div>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{match.kind === 'new' ? 'No matching exercise in the previous session.' : match.kind === 'same' ? `Matched to ${match.previousName} in the previous session.` : match.kind === 'comparable' ? `Comparable variation: ${match.previousName} → ${name}.` : `Related movement: ${match.previousName} → ${name}. Different loading; shown for context, not a direct improvement.`}</p>
+            <div className="mt-4 min-w-0">
+              <div className="w-full min-w-0">
+                <div className={cn('grid gap-2 pb-2 text-xs text-muted-foreground', isEditMode ? 'grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_36px]' : 'grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)]')}><span>Set</span><span>Previous</span><span>Current</span>{isEditMode && <span />}</div>
                 {Array.from({ length: maxRows }).map((_, index) => {
                   const set = sets[index];
                   const oldSet = before[index];
                   const editing = set && editingSet?.id === set.id;
-                  return <div key={set?.id || `missing-${index}`} className="grid grid-cols-[42px_1fr_1fr_42px] gap-2 items-center min-h-12 px-2 border-t border-border first:border-t-0">
+                  return <div key={set?.id || `missing-${index}`} className={cn("grid min-w-0 gap-2 items-center min-h-12 py-2 border-t border-border", isEditMode ? "grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_36px]" : "grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)]")}>
                     <span className="type-caption tabular-nums">{index + 1}</span>
-                    <span className="text-sm tabular-nums text-muted-foreground">{oldSet ? bestLabel(oldSet) : '—'}</span>
-                    {set ? editing ? <div className="grid grid-cols-2 gap-1"><Input value={editingSet.weight} onChange={event => setEditingSet(value => value ? { ...value, weight: event.target.value } : null)} inputMode="decimal" aria-label={`Weight set ${index + 1}`} className="h-9 text-sm"/><Input value={editingSet.reps} onChange={event => setEditingSet(value => value ? { ...value, reps: event.target.value } : null)} inputMode="numeric" aria-label={`Reps set ${index + 1}`} className="h-9 text-sm"/></div> : <button onClick={() => handleStartEdit(set)} className="text-left min-h-10 text-sm font-semibold tabular-nums hover:underline underline-offset-4">{bestLabel(set)}</button> : <span>—</span>}
-                    <div>{set && editing ? <button onClick={handleSaveSet} aria-label="Save set" className="h-9 w-9 rounded-xl bg-foreground text-background flex items-center justify-center"><Check className="h-4 w-4"/></button> : isEditMode && set ? <button onClick={() => handleDeleteSet(set)} aria-label={`Remove set ${index + 1}`} className="h-9 w-9 rounded-xl text-destructive flex items-center justify-center hover:bg-muted"><Trash2 className="h-4 w-4"/></button> : null}</div>
+                    <span className="min-w-0 break-words text-xs sm:text-sm tabular-nums leading-relaxed text-muted-foreground">{oldSet ? bestLabel(oldSet) : 'Not logged'}</span>
+                    {set ? <Button variant="ghost" onClick={() => handleStartEdit(set)} className="h-auto min-h-10 min-w-0 justify-start whitespace-normal break-words px-0 text-xs sm:text-sm font-semibold tabular-nums">{bestLabel(set)}</Button> : <span className="text-xs text-muted-foreground">Not logged</span>}
+                    {isEditMode && <div>{set && <Button variant="ghost" size="icon" onClick={() => handleDeleteSet(set)} aria-label={`Remove set ${index + 1}`} className="h-9 w-9 text-destructive"><Trash2 className="h-4 w-4" /></Button>}</div>}
+                    {editing && <div className="col-span-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px_36px] items-end gap-2 pb-1"><label className="min-w-0 text-xs text-muted-foreground">Weight (kg)<Input value={editingSet.weight} onChange={event => setEditingSet(value => value ? { ...value, weight: event.target.value } : null)} inputMode="decimal" aria-label={`Weight set ${index + 1}`} className="mt-1 h-10 min-w-0 text-sm" /></label><label className="min-w-0 text-xs text-muted-foreground">Reps<Input value={editingSet.reps} onChange={event => setEditingSet(value => value ? { ...value, reps: event.target.value } : null)} inputMode="numeric" aria-label={`Reps set ${index + 1}`} className="mt-1 h-10 min-w-0 text-sm" /></label><Button size="icon" onClick={handleSaveSet} aria-label="Save set" className="h-10 w-9"><Check className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => setEditingSet(null)} aria-label="Cancel set edit" className="h-10 w-9"><X className="h-4 w-4" /></Button></div>}
+
                   </div>;
                 })}
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 type-caption"><span>Best today: <strong className="text-foreground">{bestLabel(currentBest)}</strong></span>{previousBest && <span>Previous best: <strong className="text-foreground">{bestLabel(previousBest)}</strong></span>}{groupVolumeChange != null && <span>Volume {groupVolumeChange > 0 ? '+' : ''}{groupVolumeChange.toFixed(1)}%</span>}</div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 type-caption"><span>Best current: <strong className="text-foreground">{bestLabel(currentBest)}</strong></span>{previousBest && <span>Previous best: <strong className="text-foreground">{bestLabel(previousBest)}</strong></span>}{groupVolumeChange != null && <span>Volume {groupVolumeChange > 0 ? '+' : ''}{groupVolumeChange.toFixed(1)}%</span>}</div>
             {isEditMode && <button onClick={() => handleAddSet(name, sets)} className="mt-3 min-h-11 px-3 rounded-xl border border-dashed border-border text-sm text-muted-foreground flex items-center gap-2"><Plus className="h-4 w-4"/>Add set</button>}
           </section>;
         })}
+
+        {previousDetails.workout && Object.keys(previousGrouped).filter(name => !exerciseMatches.some(match => match.previousName === name)).length > 0 && <section className="py-5"><h2 className="text-sm font-semibold">Previous only</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Not performed in this session.</p><ul className="mt-3 space-y-2">{Object.entries(previousGrouped).filter(([name]) => !exerciseMatches.some(match => match.previousName === name)).map(([name, sets]) => <li key={name} className="flex flex-wrap justify-between gap-2 text-sm"><span className="min-w-0 break-words">{name}</span><span className="text-muted-foreground tabular-nums">{sets.filter(set => set.completed).length} sets · {bestLabel(bestSet(sets))}</span></li>)}</ul></section>}
 
         {!Object.keys(grouped).length && <div className="py-12 text-center text-sm text-muted-foreground">No exercise sets logged.</div>}
       </div>
