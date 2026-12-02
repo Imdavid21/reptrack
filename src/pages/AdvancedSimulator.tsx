@@ -39,13 +39,13 @@ export default function AdvancedSimulator() {
     <div className="mx-auto max-w-[680px] pb-12">
       <header className="mb-6"><h1 className="type-page-title">What if</h1></header>
 
-      <div className="grid grid-cols-3 gap-px rounded-[var(--radius-card)] overflow-hidden border border-border bg-border mb-6">
+      <div className="grid grid-cols-3 gap-px rounded-[20px] overflow-hidden border border-border bg-border mb-6">
         <Result label="Calories" value={`${result.calories}`} />
         <Result label="Rate" value={`${result.weeklyRate} kg/wk`} />
         <Result label="ETA" value={result.weeks == null ? '—' : `${result.weeks} wk`} />
       </div>
 
-      <section className="rounded-[var(--radius-card)] border border-border bg-card p-5 space-y-7">
+      <section className="rounded-[20px] border border-border bg-card p-5 space-y-7">
         <div><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold">Goal weight</span><span className="text-lg font-semibold tabular-nums">{target.toFixed(1)} kg</span></div><Slider className="mt-4" min={Math.max(35, Math.floor(currentWeight - 20))} max={Math.ceil(currentWeight + 10)} step={0.5} value={[target]} onValueChange={([value]) => { touched.current.target = true; setTarget(value); }} /></div>
         <div><div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold">Daily deficit</span><span className="text-lg font-semibold tabular-nums">{deficit} kcal</span></div><Slider className="mt-4" min={0} max={1000} step={50} value={[deficit]} onValueChange={([value]) => { touched.current.deficit = true; setDeficit(value); }} /></div>
       </section>

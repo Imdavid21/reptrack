@@ -68,7 +68,7 @@ export function ExerciseHistorySheet({ exerciseName, open, onOpenChange }: Exerc
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="rounded-t-[var(--radius-sheet)] max-h-[86dvh]">
+      <DrawerContent className="rounded-t-[28px] max-h-[86dvh]">
         <DrawerHeader className="px-5 text-left">
           <DrawerTitle>{exerciseName}</DrawerTitle>
           <p className="type-supporting">Recent logged performance</p>

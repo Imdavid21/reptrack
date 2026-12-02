@@ -379,7 +379,7 @@ export function ActivityLogger({ compact = false }: { compact?: boolean }) {
               <button
                 onClick={handleSave}
                 disabled={!canSave || saving}
-                className="flex-1 py-3 rounded-xl bg-energy text-energy-foreground text-sm font-medium disabled:opacity-50"
+                className="flex-1 py-3 rounded-xl bg-foreground text-background text-sm font-medium disabled:opacity-50"
               >
                 {saving ? 'Saving…' : existing ? 'Update' : 'Add Burn'}
               </button>

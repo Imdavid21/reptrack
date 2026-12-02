@@ -42,12 +42,12 @@ export default function FoodAutopilot() {
 
       <div className="flex gap-2 overflow-x-auto pb-1 mb-5">{TYPES.map(item => <button key={item} onClick={() => setType(item)} className={cn('min-h-10 rounded-xl px-3 text-xs font-semibold capitalize shrink-0', item === type ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground')}>{item}</button>)}</div>
 
-      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden mb-5">
+      <section className="rounded-[20px] border border-border bg-card overflow-hidden mb-5">
         <div className="px-4 py-3 border-b border-border text-sm font-semibold">Usual meals</div>
         <div className="divide-y divide-border">{(history.data?.bundles || []).map(option => <button disabled={isAdding} key={`${option.mealType}-${option.label}`} onClick={() => logOption(option)} className="w-full p-4 text-left hover:bg-muted/30 disabled:opacity-50"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="text-sm font-semibold line-clamp-2">{option.label}</div><div className="type-caption mt-1">{option.count}× logged</div></div><div className="text-right shrink-0"><div className="text-sm font-semibold tabular-nums">{option.calories} kcal</div><div className="type-caption tabular-nums">{option.protein}g P</div></div></div>{logged === option.label && <div className="mt-2 flex items-center gap-1 text-xs font-semibold"><Check className="h-3.5 w-3.5"/>Logged</div>}</button>)}{history.isLoading && <div className="p-4 type-caption">Loading…</div>}{!history.isLoading && !(history.data?.bundles || []).length && <div className="p-4 type-caption">No repeat meals yet.</div>}</div>
       </section>
 
-      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden">
+      <section className="rounded-[20px] border border-border bg-card overflow-hidden">
         <div className="px-4 py-3 border-b border-border text-sm font-semibold">Frequent foods</div>
         <div className="grid sm:grid-cols-2 gap-px bg-border">{(history.data?.foods || []).map(option => <button disabled={isAdding} key={option.label} onClick={() => logOption(option)} className="bg-card p-4 text-left hover:bg-muted/30 disabled:opacity-50"><div className="flex items-center justify-between gap-3"><div className="text-sm font-semibold truncate">{option.label}</div><Plus className="h-4 w-4 shrink-0"/></div><div className="type-caption mt-1 tabular-nums">{option.calories} kcal · {option.protein}g P · {option.count}×</div></button>)}</div>
       </section>

@@ -78,6 +78,6 @@ export function NextWorkoutCard() {
       <p className="type-supporting mt-4 line-clamp-2">{preview || session.objective}</p>
     </div>
 
-    <button onClick={startNow} className="w-full bg-energy text-energy-foreground py-4 flex items-center justify-center gap-2 font-bold text-sm active:opacity-80"><Play className="h-4 w-4" fill="currentColor" />{key === 'recovery' ? 'View recovery options' : advanced.settings.enabled ? 'Review & start' : 'Start workout'}<ArrowRight className="h-4 w-4" /></button>
+    <button onClick={startNow} className="w-full bg-foreground text-background py-4 flex items-center justify-center gap-2 font-bold text-sm active:opacity-80"><Play className="h-4 w-4" fill="currentColor" />{key === 'recovery' ? 'View recovery options' : advanced.settings.enabled ? 'Review & start' : 'Start workout'}<ArrowRight className="h-4 w-4" /></button>
   </motion.div>;
 }

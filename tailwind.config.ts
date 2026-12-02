@@ -17,10 +17,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        display: ['"Fraunces Variable"', 'Fraunces', 'Georgia', 'serif'],
-        serif: ['"Fraunces Variable"', 'Fraunces', 'Georgia', 'serif'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -120,31 +117,17 @@ export default {
         'safe-top': 'env(safe-area-inset-top)',
       },
       borderRadius: {
-        // Indenture geometry: every legacy rounded-* utility resolves to a square-ish corner.
-        // rounded-full stays circular for dots and avatars.
-        none: "0px",
-        sm: "2px",
-        DEFAULT: "var(--radius)",
-        md: "var(--radius)",
         lg: "var(--radius)",
-        xl: "var(--radius-card)",
-        "2xl": "var(--radius-card)",
-        "3xl": "var(--radius-sheet)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
         progress: "var(--progress-radius)",
-      },
-      fontWeight: {
-        // Indenture runs light and regular. Bold is a medium weight here.
-        medium: '500',
-        semibold: '500',
-        bold: '600',
-        extrabold: '600',
       },
       fontSize: {
         '2xs': ['0.625rem', { lineHeight: '0.875rem' }],
       },
       boxShadow: {
-        'soft': 'none',
-        'card': 'none',
+        'soft': '0 1px 3px rgba(0, 0, 0, 0.04)',
+        'card': '0 2px 8px rgba(0, 0, 0, 0.06)',
       },
       keyframes: {
         "accordion-down": {

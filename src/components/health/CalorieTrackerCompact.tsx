@@ -560,7 +560,7 @@ export function CalorieTrackerCompact() {
       />
 
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded} className="w-full">
-        <div className="rounded-[var(--radius-card)] border border-border bg-card p-4">
+        <div className="rounded-[20px] border border-border bg-card p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <h2 className="type-component-title">
@@ -798,7 +798,7 @@ export function CalorieTrackerCompact() {
         </div>
       </Collapsible>
 
-      <section className="mt-3 rounded-[var(--radius-card)] border border-border bg-card p-4">
+      <section className="mt-3 rounded-[20px] border border-border bg-card p-4">
         <button
           type="button"
           onClick={() => setIsProteinOpen(open => !open)}

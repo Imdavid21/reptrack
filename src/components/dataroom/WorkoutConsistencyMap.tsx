@@ -42,7 +42,7 @@ export function WorkoutConsistencyMap() {
   const intensity = (count: number) => count === 0 ? 0 : Math.max(1, Math.ceil((count / maxCount) * 4));
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-border bg-card p-4" aria-labelledby="consistency-map-title">
+    <section className="rounded-[20px] border border-border bg-card p-4" aria-labelledby="consistency-map-title">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <h2 id="consistency-map-title" className="type-section-title">Training consistency</h2>

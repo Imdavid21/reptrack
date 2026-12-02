@@ -76,7 +76,7 @@ export function PersonalRecordsCard() {
       </section>
 
       <Drawer open={open} onOpenChange={next => { setOpen(next); if (!next) setEditing(null); }}>
-        <DrawerContent className="max-h-[88dvh] rounded-t-[var(--radius-sheet)]">
+        <DrawerContent className="max-h-[88dvh] rounded-t-[28px]">
           <DrawerHeader className="px-5 text-left"><DrawerTitle>Personal records</DrawerTitle></DrawerHeader>
           <div className="overflow-y-auto px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
             {editing && (

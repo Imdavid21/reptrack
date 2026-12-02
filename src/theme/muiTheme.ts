@@ -27,46 +27,41 @@ const palette = {
   },
 };
 
-const DISPLAY = '"Fraunces Variable", Fraunces, Georgia, serif';
-
 const baseTheme: ThemeOptions = {
   typography: {
-    fontFamily: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
     h1: {
-      fontFamily: DISPLAY,
-      fontSize: '2.25rem',
-      fontWeight: 300,
-      letterSpacing: '-0.025em',
-      lineHeight: 1.04,
+      fontSize: '1.875rem',
+      fontWeight: 700,
+      letterSpacing: '-0.02em',
+      lineHeight: 1.12,
     },
     h2: {
-      fontFamily: DISPLAY,
-      fontSize: '1.75rem',
-      fontWeight: 300,
-      letterSpacing: '-0.02em',
-      lineHeight: 1.1,
+      fontSize: '1.5rem',
+      fontWeight: 700,
+      letterSpacing: '-0.01em',
+      lineHeight: 1.18,
     },
     h3: {
-      fontFamily: DISPLAY,
-      fontSize: '1.375rem',
-      fontWeight: 300,
-      letterSpacing: '-0.015em',
-      lineHeight: 1.18,
+      fontSize: '1.25rem',
+      fontWeight: 700,
+      letterSpacing: '-0.01em',
+      lineHeight: 1.25,
     },
     h4: {
       fontSize: '1.125rem',
-      fontWeight: 500,
+      fontWeight: 700,
       letterSpacing: '-0.01em',
       lineHeight: 1.3,
     },
     h5: {
       fontSize: '1rem',
-      fontWeight: 500,
+      fontWeight: 700,
       lineHeight: 1.35,
     },
     h6: {
       fontSize: '0.875rem',
-      fontWeight: 500,
+      fontWeight: 600,
       lineHeight: 1.4,
     },
     body1: {
@@ -93,7 +88,7 @@ const baseTheme: ThemeOptions = {
     },
   },
   shape: {
-    borderRadius: 3,
+    borderRadius: 12,
   },
   components: {
     MuiButton: {
@@ -106,7 +101,7 @@ const baseTheme: ThemeOptions = {
           fontWeight: 600,
           fontSize: '0.875rem',
           lineHeight: 1.25,
-          borderRadius: 3,
+          borderRadius: 12,
           minHeight: 44,
           padding: '10px 16px',
           boxShadow: 'none',
@@ -122,17 +117,15 @@ const baseTheme: ThemeOptions = {
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 4,
-          boxShadow: 'none',
-          backgroundImage: 'none',
+          borderRadius: 16,
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.035)',
         },
       },
     },
     MuiPaper: {
       styleOverrides: {
         root: {
-          borderRadius: 4,
-          backgroundImage: 'none',
+          borderRadius: 12,
         },
       },
     },
@@ -157,7 +150,7 @@ const baseTheme: ThemeOptions = {
         root: {
           textTransform: 'none',
           fontWeight: 500,
-          borderRadius: 3,
+          borderRadius: 10,
           minHeight: 44,
           fontSize: '0.875rem',
         },
@@ -174,7 +167,7 @@ const baseTheme: ThemeOptions = {
       styleOverrides: {
         root: {
           fontWeight: 500,
-          borderRadius: 3,
+          borderRadius: 999,
           minHeight: 32,
         },
       },
@@ -182,11 +175,11 @@ const baseTheme: ThemeOptions = {
     MuiLinearProgress: {
       styleOverrides: {
         root: {
-          borderRadius: 1,
+          borderRadius: 4,
           height: 6,
         },
         bar: {
-          borderRadius: 1,
+          borderRadius: 4,
         },
       },
     },
@@ -196,11 +189,10 @@ const baseTheme: ThemeOptions = {
           padding: 8,
         },
         track: {
-          borderRadius: 3,
+          borderRadius: 12,
         },
         thumb: {
-          borderRadius: 2,
-          boxShadow: 'none',
+          boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
         },
       },
     },
@@ -219,38 +211,38 @@ export const lightTheme = createTheme({
   palette: {
     mode: 'light',
     primary: {
-      main: 'hsl(0 0% 0%)',
+      main: 'hsl(0 0% 8%)',
       light: palette.black.light,
       dark: palette.black.dark,
       contrastText: '#ffffff',
     },
     secondary: {
-      main: 'hsl(0 0% 36%)',
+      main: 'hsl(0 0% 38%)',
       light: palette.gray[200],
       dark: palette.gray[600],
     },
     error: {
-      main: 'hsl(16 100% 44%)',
+      main: 'hsl(0 72% 44%)',
     },
     success: {
-      main: 'hsl(125 100% 28%)',
-      light: 'hsl(72 100% 88%)',
+      main: 'hsl(142 70% 31%)',
+      light: 'hsl(142 45% 90%)',
     },
     warning: {
-      main: 'hsl(16 100% 44%)',
+      main: 'hsl(32 95% 32%)',
     },
     info: {
-      main: 'hsl(210 22% 32%)',
+      main: 'hsl(211 90% 40%)',
     },
     background: {
-      default: 'hsl(0 0% 100%)',
-      paper: 'hsl(0 0% 97%)',
+      default: 'hsl(0 0% 97%)',
+      paper: '#ffffff',
     },
     text: {
-      primary: 'hsl(0 0% 0%)',
-      secondary: 'hsl(0 0% 36%)',
+      primary: 'hsl(0 0% 8%)',
+      secondary: 'hsl(0 0% 38%)',
     },
-    divider: 'hsl(0 0% 82%)',
+    divider: 'hsl(0 0% 86%)',
     action: {
       hover: 'rgba(0, 0, 0, 0.04)',
       selected: 'rgba(0, 0, 0, 0.08)',
@@ -264,7 +256,7 @@ export const darkTheme = createTheme({
   palette: {
     mode: 'dark',
     primary: {
-      main: 'hsl(0 0% 100%)',
+      main: 'hsl(0 0% 96%)',
       light: palette.white.light,
       dark: palette.white.dark,
     },
@@ -274,27 +266,27 @@ export const darkTheme = createTheme({
       dark: palette.gray[600],
     },
     error: {
-      main: 'hsl(18 100% 52%)',
+      main: 'hsl(0 82% 68%)',
     },
     success: {
-      main: 'hsl(72 100% 50%)',
-      light: 'hsl(72 60% 10%)',
+      main: 'hsl(142 55% 62%)',
+      light: 'hsl(142 35% 18%)',
     },
     warning: {
-      main: 'hsl(18 100% 52%)',
+      main: 'hsl(38 90% 62%)',
     },
     info: {
-      main: 'hsl(210 20% 78%)',
+      main: 'hsl(210 90% 68%)',
     },
     background: {
-      default: 'hsl(0 0% 0%)',
-      paper: 'hsl(0 0% 4%)',
+      default: 'hsl(0 0% 5%)',
+      paper: 'hsl(0 0% 7%)',
     },
     text: {
-      primary: 'hsl(0 0% 100%)',
-      secondary: 'hsl(0 0% 66%)',
+      primary: 'hsl(0 0% 96%)',
+      secondary: 'hsl(0 0% 68%)',
     },
-    divider: 'hsl(0 0% 17%)',
+    divider: 'hsl(0 0% 20%)',
     action: {
       hover: 'rgba(255, 255, 255, 0.07)',
       selected: 'rgba(255, 255, 255, 0.12)',
@@ -306,7 +298,7 @@ export const darkTheme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: 'hsl(0 0% 0%)',
+          backgroundColor: 'hsl(0 0% 5%)',
           transition: 'background-color 0.3s ease, color 0.3s ease',
         },
       },

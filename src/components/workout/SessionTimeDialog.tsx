@@ -92,7 +92,7 @@ export function SessionTimeDialog({ open, onOpenChange, startTime, durationMinut
           <button
             type="button"
             onClick={handleSave}
-            className="h-11 px-5 rounded-xl bg-energy text-energy-foreground text-sm font-semibold active:scale-[.98] transition-transform"
+            className="h-11 px-5 rounded-xl bg-foreground text-background text-sm font-semibold active:scale-[.98] transition-transform"
           >
             Save
           </button>

@@ -128,7 +128,7 @@ function ScatterMini({ points }: { points: Pair[] }) {
 function RelationCard({ item }: { item: Relation }) {
   const positive = item.r >= 0;
   const conclusion = `Higher ${item.xLabel.toLowerCase()} ${item.kind === 'temporal' ? 'was followed by' : 'tracked with'} ${positive ? 'higher' : 'lower'} ${item.yLabel.toLowerCase()}.`;
-  return <article className="rounded-[var(--radius-card)] border border-border bg-card p-4">
+  return <article className="rounded-[18px] border border-border bg-card p-4">
     <div className="flex items-start justify-between gap-3">
       <div><h3 className="text-sm font-semibold">{item.title}</h3><p className="type-caption mt-0.5">{item.lag}</p></div>
       <span className="rounded-md bg-muted px-2 py-1 type-meta">{item.kind === 'temporal' ? 'Temporal' : 'Association'}</span>

@@ -222,7 +222,7 @@ export default function WorkoutDetail() {
           <div className="mt-5 rounded-xl bg-muted/40 p-3 text-sm"><span className="font-semibold">Saved on device.</span> <span className="text-muted-foreground">This session is waiting to sync. You can close RepTrack; the existing offline queue will retry it.</span></div>
         </section>
         <div className="py-5 divide-y divide-border">{completionSnapshot.exercises.filter(exercise => exercise.sets.some(set => set.completed)).map(exercise => <div key={exercise.name} className="py-4"><div className="text-sm font-semibold">{exercise.name}</div><div className="mt-2 flex flex-wrap gap-2">{exercise.sets.filter(set => set.completed).map(set => <span key={set.setNumber} className="rounded-lg bg-muted px-2.5 py-1.5 text-xs font-medium tabular-nums">{set.actualWeight ? `${set.actualWeight} × ${set.actualReps}` : `${set.actualReps} reps`}</span>)}</div></div>)}</div>
-        <button onClick={() => navigate('/app', { replace: true })} className="w-full min-h-14 rounded-2xl bg-energy text-energy-foreground font-semibold">Done</button>
+        <button onClick={() => navigate('/app', { replace: true })} className="w-full min-h-14 rounded-2xl bg-foreground text-background font-semibold">Done</button>
       </div>
     </MainLayout>;
   }

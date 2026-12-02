@@ -28,7 +28,7 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
 }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden"><div className="min-h-13 px-4 py-3 border-b border-border flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">{title}</h2>{action}</div>{children}</section>;
+  return <section className="rounded-[20px] border border-border bg-card overflow-hidden"><div className="min-h-13 px-4 py-3 border-b border-border flex items-center justify-between gap-3"><h2 className="text-sm font-semibold">{title}</h2>{action}</div>{children}</section>;
 }
 
 function PerformanceLabContent() {
@@ -94,7 +94,7 @@ function PerformanceLabContent() {
     <div className="mx-auto max-w-[1000px] pb-12">
       <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="type-page-title">Performance Lab</h1><p className="type-caption mt-1">Live from the selected Dataroom range.</p></div><div className="flex items-center gap-2"><DataroomRangeSelector/><button onClick={() => navigate('/app/settings')} aria-label="Settings" className="h-11 w-11 rounded-full border border-border flex items-center justify-center"><Settings2 className="h-5 w-5"/></button></div></header>
 
-      <section className="rounded-[var(--radius-card)] border border-border bg-card p-4 mb-5">
+      <section className="rounded-[20px] border border-border bg-card p-4 mb-5">
         <div className="flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">Live inputs</div><div className="type-caption mt-0.5">{range} data · changes recalculate the Lab immediately</div></div><span className="h-2.5 w-2.5 rounded-full bg-energy" aria-label="Live"/></div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div><div className="type-caption mb-2">Session volume plan</div><div className="grid grid-cols-3 gap-2">{[{label:'-10%',value:.9},{label:'Base',value:1},{label:'+10%',value:1.1}].map(option => <button key={option.label} disabled={save.isPending} onClick={() => save.mutate({ sessionVolumeModifier: option.value })} aria-pressed={Math.abs(settings.sessionVolumeModifier-option.value)<.01} className={cn('min-h-10 rounded-xl text-xs font-semibold', Math.abs(settings.sessionVolumeModifier-option.value)<.01 ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground')}>{option.label}</button>)}</div></div>
@@ -102,7 +102,7 @@ function PerformanceLabContent() {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-[var(--radius-card)] border border-border bg-border mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-[20px] border border-border bg-border mb-5">
         {tools.map(tool => { const Icon = tool.icon; return <button key={tool.route} onClick={() => navigate(tool.route)} className="bg-card p-4 text-left min-h-[108px] hover:bg-muted/20"><Icon className="h-4 w-4"/><div className="mt-4 text-sm font-semibold">{tool.label}</div><div className="type-caption mt-1">{tool.detail}</div></button>; })}
       </div>
 

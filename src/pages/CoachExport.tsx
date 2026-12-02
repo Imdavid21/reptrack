@@ -122,7 +122,7 @@ export default function CoachExport() {
 
       <div className="flex gap-2 mb-5">{[7,30,90].map(value => <button key={value} onClick={() => setDays(value)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold ${days === value ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>{value}D</button>)}</div>
 
-      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden mb-5">
+      <section className="rounded-[20px] border border-border bg-card overflow-hidden mb-5">
         <div className="grid grid-cols-3 gap-px bg-border"><div className="bg-card p-4"><div className="type-caption">Workouts</div><div className="mt-1 text-2xl font-semibold tabular-nums">{report.training.workouts}</div></div><div className="bg-card p-4"><div className="type-caption">Sets</div><div className="mt-1 text-2xl font-semibold tabular-nums">{report.training.sets}</div></div><div className="bg-card p-4"><div className="type-caption">Logged food</div><div className="mt-1 text-2xl font-semibold tabular-nums">{report.nutrition.logged_days}d</div></div></div>
         <div className="p-4 border-t border-border"><div className="type-caption">Weight rate</div><div className="mt-1 text-lg font-semibold tabular-nums">{report.bodyweight.weeklyRate == null ? '—' : `${report.bodyweight.weeklyRate > 0 ? '+' : ''}${report.bodyweight.weeklyRate} kg/wk`}</div></div>
       </section>

@@ -137,7 +137,7 @@ export function ActivityLoggerV2() {
     </button>
 
     <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerContent className="rounded-t-[var(--radius-sheet)] max-h-[90dvh] overflow-y-auto">
+      <DrawerContent className="rounded-t-[28px] max-h-[90dvh] overflow-y-auto">
         <DrawerHeader className="px-5 text-left"><DrawerTitle>Activity{isBackDated ? ` · ${format(logDate, 'MMM d')}` : ''}</DrawerTitle></DrawerHeader>
         <div className="px-5 pb-[max(24px,env(safe-area-inset-bottom))] space-y-5">
           <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Activity type">
@@ -162,7 +162,7 @@ export function ActivityLoggerV2() {
 
           {existing && <p className="type-caption">This updates the existing {CONFIG[kind].label.toLowerCase()} entry for {format(logDate, 'MMM d')}.</p>}
           {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
-          <button onClick={save} disabled={saving || numericAmount <= 0} className="w-full min-h-14 rounded-2xl bg-energy text-energy-foreground font-semibold disabled:opacity-50">{saving ? 'Saving…' : existing ? `Update ${CONFIG[kind].label.toLowerCase()}` : `Log ${CONFIG[kind].label.toLowerCase()}`}</button>
+          <button onClick={save} disabled={saving || numericAmount <= 0} className="w-full min-h-14 rounded-2xl bg-foreground text-background font-semibold disabled:opacity-50">{saving ? 'Saving…' : existing ? `Update ${CONFIG[kind].label.toLowerCase()}` : `Log ${CONFIG[kind].label.toLowerCase()}`}</button>
         </div>
       </DrawerContent>
     </Drawer>

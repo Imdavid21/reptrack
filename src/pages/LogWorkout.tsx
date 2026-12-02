@@ -704,7 +704,7 @@ export default function LogWorkout() {
               {draft && draft.exercises?.length > 0 && (
                 <button
                   onClick={handleResumeDraft}
-                  className="w-full rounded-[var(--radius-sheet)] bg-energy text-energy-foreground p-5 flex items-center gap-3 text-left active:scale-[.99] transition-transform"
+                  className="w-full rounded-[24px] bg-foreground text-background p-5 flex items-center gap-3 text-left active:scale-[.99] transition-transform"
                 >
                   <span className="h-10 w-10 rounded-xl bg-background/15 flex items-center justify-center">
                     <Dumbbell className="h-5 w-5" />

@@ -1,18 +1,24 @@
+const logoHeart = '/favicon.png';
+
 export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const sizes = {
-    sm: { mark: 'h-3 w-3', text: 'text-base' },
-    md: { mark: 'h-3.5 w-3.5', text: 'text-xl' },
-    lg: { mark: 'h-5 w-5', text: 'text-3xl' },
+    sm: { img: 'w-5 h-5', text: 'text-xs' },
+    md: { img: 'w-6 h-6', text: 'text-sm' },
+    lg: { img: 'w-10 h-10', text: 'text-lg' },
   };
 
   return (
-    <div className="flex items-center gap-2.5" aria-label="RepTrack">
-      <span
-        aria-hidden
-        className={`${sizes[size].mark} shrink-0 border border-foreground/40`}
-        style={{ backgroundImage: 'var(--edge)', backgroundSize: '8px 8px' }}
+    <div className="flex items-center gap-2">
+      <img
+        src={logoHeart}
+        alt="Reptrack Fitness"
+        className={`${sizes[size].img} object-contain rounded-md`}
       />
-      <span className={`serif leading-none text-foreground ${sizes[size].text}`}>RepTrack</span>
+      <div className={`font-sans font-bold tracking-tight ${sizes[size].text}`}>
+        <span className="text-foreground">Reptrack</span>
+        <span className="text-muted-foreground"> </span>
+        <span className="text-foreground">Fitness</span>
+      </div>
     </div>
   );
 }
