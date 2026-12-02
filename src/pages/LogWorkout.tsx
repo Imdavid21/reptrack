@@ -835,6 +835,7 @@ export default function LogWorkout() {
                     exercise={currentExercise}
                     exerciseIndex={currentExerciseIndex}
                     totalExercises={exercises.length}
+                    completedExercises={exercises.map(ex => ex.sets.length > 0 && ex.sets.every(set => set.completed))}
                     currentSetIndex={currentSetIndex}
                     onChange={handleExerciseChange}
                     onSetIndexChange={setCurrentSetIndex}
