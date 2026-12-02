@@ -138,7 +138,7 @@ export default function Progress() {
         {RANGE_OPTIONS.map(option => <button key={option} onClick={() => { setRange(option); window.localStorage.setItem(RANGE_KEY, option); }} aria-pressed={range === option} className={`min-h-9 px-3 rounded-lg text-xs font-semibold tabular-nums transition-colors ${range === option ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{option}</button>)}
       </div>
 
-      {loading ? <Skeleton variant="rounded" height={210} sx={{ borderRadius: '20px' }} /> : <section className="rounded-[22px] border border-border bg-card overflow-hidden mb-4">
+      {loading ? <Skeleton variant="rounded" height={210} sx={{ borderRadius: '20px' }} /> : <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden mb-4">
         <div className="p-5 border-b border-border"><div className="type-eyebrow">{range} status</div><p className="mt-2 text-base leading-6 font-medium max-w-2xl">{interpretation}</p></div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 p-5">
           <Metric label="Bodyweight" value={weight.latest == null ? 'Not logged' : `${weight.latest} kg`} detail={weight.latest != null ? `7-day avg ${weight.average7d ?? '—'} kg` : undefined} />
@@ -152,24 +152,24 @@ export default function Progress() {
         <div className="space-y-4">
           <WeightTrendChart metrics={metrics?.dataPoints || []} target={preferences?.weight_goal} />
 
-          <section className="rounded-[20px] border border-border bg-card overflow-hidden">
+          <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden">
             <div className="px-4 py-3 border-b border-border flex items-center justify-between"><div><h2 className="text-sm font-semibold">Training distribution</h2><p className="type-caption mt-0.5">Completed working-set count by classified body part. This is distribution, not a hypertrophy score.</p></div><span className="text-sm font-semibold tabular-nums">{completedSets} sets</span></div>
             {muscleDistribution.length ? <div className="p-4 space-y-3">{muscleDistribution.map(row => <Bar key={row.label} label={row.label} value={row.value} max={muscleDistribution[0].value} />)}</div> : <div className="p-5 text-sm text-muted-foreground">Complete a few sessions to see training distribution.</div>}
           </section>
 
-          <section className="rounded-[20px] border border-border bg-card overflow-hidden">
+          <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden">
             <div className="px-4 py-3 border-b border-border flex items-center justify-between"><div><h2 className="text-sm font-semibold">Exercise progression</h2><p className="type-caption mt-0.5">Conservative status from weekly heaviest logged loads. Fewer than three weeks stays “Needs more data”.</p></div><button onClick={() => navigate('/app/progress/analytics?tab=training')} className="text-xs font-semibold text-muted-foreground">More</button></div>
             {progressionRows.length ? <div className="divide-y divide-border">{progressionRows.map(row => <div key={row.name} className="px-4 py-3 flex items-center gap-3"><div className="flex-1 min-w-0"><div className="text-sm font-semibold truncate">{row.name}</div><div className="type-caption mt-0.5 tabular-nums">{row.detail}</div></div><span className="text-xs font-semibold">{row.status}</span></div>)}</div> : <div className="p-5 text-sm text-muted-foreground">Not enough exercise history yet.</div>}
           </section>
 
-          <section className="rounded-[20px] border border-border bg-card overflow-hidden">
+          <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden">
             <div className="px-4 py-3 border-b border-border flex items-center justify-between"><div><h2 className="text-sm font-semibold">Recent training</h2><p className="type-caption mt-0.5">Most recent completed sessions in this range</p></div><button onClick={() => navigate('/app/progress/history')} className="text-xs font-semibold text-muted-foreground hover:text-foreground">Timeline</button></div>
             {recentWorkouts.length ? recentWorkouts.map(workout => <button key={workout.id} onClick={() => navigate(`/app/progress/workout/${workout.id}`)} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 border-b border-border last:border-b-0 text-left hover:bg-muted/35 transition-colors"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Dumbbell className="h-4 w-4" /></span><span className="flex-1"><span className="block text-sm font-semibold">{workout.day_name}</span><span className="block type-caption mt-0.5">{workout.date}{workout.workout_duration_minutes ? ` · ${Math.round(workout.workout_duration_minutes)} min` : ''}</span></span><ChevronRight className="h-4 w-4 text-muted-foreground" /></button>) : <div className="px-5 py-10 text-center"><p className="text-sm font-semibold">No workout history yet.</p><button onClick={() => navigate('/app/train')} className="mt-3 text-sm font-semibold underline underline-offset-4">Start your first workout</button></div>}
           </section>
         </div>
 
         <div className="space-y-4">
-          <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border">
+          <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border">
             <SectionLink icon={Scale} title="Bodyweight" description={weight.latest == null ? 'Log weigh-ins to establish a trend.' : `${weight.measurements} measurements · ${rateLabel || 'rate needs more data'}`} onClick={() => navigate('/app/progress/analytics?tab=vitals')} />
             <SectionLink icon={Dumbbell} title="Training" description={`${completedSets} completed working sets${averageDuration ? ` · ${averageDuration} min average session` : ''}`} onClick={() => navigate('/app/progress/analytics?tab=training')} />
             <SectionLink icon={Utensils} title="Nutrition" description={caloriesLoading || nutrition.isLoading ? 'Loading…' : nutritionSummary.days === 0 ? 'No logged food in this range.' : `${nutritionSummary.proteinAverage ?? 0} g protein/day across ${nutritionSummary.days} logged days${nutritionSummary.targetHits != null ? ` · target reached on ${nutritionSummary.targetHits}` : ''}. Completeness is unknown.`} onClick={() => navigate('/app/progress/analytics?tab=nutrition')} />
@@ -177,7 +177,7 @@ export default function Progress() {
             <SectionLink icon={Activity} title="Activity" description={activitySummary.total ? `${Math.round(activitySummary.total)} min logged${activitySummary.kinds.length ? ` · ${activitySummary.kinds.map(([kind, minutes]) => `${kind.replace(/_/g, ' ')} ${Math.round(minutes)}m`).join(' · ')}` : ''}` : 'No walking, running, cycling, or boxing logged in this range.'} onClick={() => navigate('/app/progress/history')} />
           </section>
 
-          <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border">
+          <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border">
             <SectionLink icon={HistoryIcon} title="Timeline" description="Workouts, weigh-ins, sleep, food, and activity by day." onClick={() => navigate('/app/progress/history')} />
             <SectionLink icon={BarChart3} title="More metrics" description="Exercise records, deeper training analysis, correlations, and recovery history." onClick={() => navigate('/app/progress/analytics')} />
             <SectionLink icon={Activity} title="Data room" description="Exploratory longitudinal analysis and diagnostics." onClick={() => navigate('/app/progress/dataroom')} />

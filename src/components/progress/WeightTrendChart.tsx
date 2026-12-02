@@ -36,7 +36,7 @@ export function WeightTrendChart({ metrics, target }: WeightTrendChartProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   if (data.length < 2) {
-    return <div className="rounded-[18px] border border-border bg-card p-4 type-caption">Add at least two weigh-ins.</div>;
+    return <div className="rounded-[var(--radius-card)] border border-border bg-card p-4 type-caption">Add at least two weigh-ins.</div>;
   }
 
   const width = 640;
@@ -95,7 +95,7 @@ export function WeightTrendChart({ metrics, target }: WeightTrendChartProps) {
 
   const tooltipOnRight = active ? active.trendPoint.x > width * 0.62 : false;
 
-  return <section className="rounded-[20px] border border-border bg-card p-4" aria-label="Bodyweight trend">
+  return <section className="rounded-[var(--radius-card)] border border-border bg-card p-4" aria-label="Bodyweight trend">
     <p className="sr-only">Latest weigh-in {formatChartNumber(latest.value)} kilograms. Seven-day trend {formatChartNumber(latestTrend.value)} kilograms. Trend is {direction} across this range.</p>
     <div ref={chartRef} className="relative cursor-crosshair overflow-visible rounded-xl bg-muted/20 outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ touchAction: 'pan-y' }} tabIndex={0} role="group" aria-label="Interactive bodyweight chart" onPointerMove={inspectPointer} onPointerDown={inspectPointer} onPointerLeave={(event) => { if (event.pointerType !== 'touch') setActiveIndex(null); }} onFocus={() => setActiveIndex(index => index ?? data.length - 1)} onBlur={() => setActiveIndex(null)} onKeyDown={handleKeyDown}>
       <svg viewBox={`0 0 ${width} ${height}`} className="block w-full h-auto overflow-visible" role="img" aria-label={`Bodyweight trend ${direction}`}>

@@ -1,17 +1,19 @@
 # RepTrack Design Language
 
+RepTrack uses the Indenture design language: a black or white page, hairline borders, square corners, Fraunces for display and IBM Plex Mono for interface and data. Lime marks progress and the primary action. Ember marks risk. Every other colour is a quiet, desaturated pillar tone. Fonts are self-hosted from `/fonts`. Dark is the default theme.
+
 This is the source of truth for product copy and typography. It applies to every app route, dialog, sheet, native/PWA screen, and new component.
 
 ## Typography
 
 | Role | Size | Weight | Use |
 | --- | --- | --- | --- |
-| Display (`h1`) | 30 px | 700 | A page's single primary heading |
-| Page title (`h2`) | 24 px | 700 | Screen titles and major dialogs |
-| Section title (`h3`) | 20 px | 700 | Major regions within a page |
-| Card title (`h4`) | 18 px | 700 | Workout, tracker, and summary titles |
-| Item title (`h5`) | 16 px | 700 | List rows and prominent controls |
-| Supporting title (`h6`) | 14 px | 600 | Compact card labels only |
+| Display (`h1`) | 36 px | 300, Fraunces | A page's single primary heading |
+| Page title (`h2`) | 28 px | 300, Fraunces | Screen titles and major dialogs |
+| Section title (`h3`) | 22 px | 300, Fraunces | Major regions within a page |
+| Card title (`h4`) | 18 px | 500 | Workout, tracker, and summary titles |
+| Item title (`h5`) | 16 px | 500 | List rows and prominent controls |
+| Supporting title (`h6`) | 14 px | 500 | Compact card labels only |
 | Body (`body1`) | 16 px | 400 | Primary reading and form copy |
 | Supporting (`body2`) | 14 px | 400 | Descriptions and secondary content |
 | Metadata (`caption`) | 12 px | 500 | Timestamps, units, compact data labels, and quiet status |
@@ -60,9 +62,9 @@ Use `.metric-hero`, `.metric-unit`, `.metric-supporting`, and `.metric-context` 
 | Token | Value | Use |
 | --- | --- | --- |
 | Space scale | 4, 8, 12, 16, 20, 24, 32, 40 px | All gaps, padding, and section rhythm |
-| Control radius | 12 px | Inputs and rectangular controls |
-| Card radius | 16 px | Cards and grouped surfaces |
-| Sheet radius | 24 px | Dialogs and bottom sheets |
+| Control radius | 3 px | Inputs and rectangular controls |
+| Card radius | 4 px | Cards and grouped surfaces |
+| Sheet radius | 6 px | Dialogs and bottom sheets |
 | Small control | 36 px | Compact desktop-only controls |
 | Standard control | 44 px | Default inputs, buttons, and icon targets |
 | Large control | 52 px | Primary workout and logging actions |

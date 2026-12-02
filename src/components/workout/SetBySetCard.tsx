@@ -384,10 +384,10 @@ export function SetBySetCard({
         <span className="type-meta whitespace-nowrap tabular-nums">{exerciseIndex + 1}/{totalExercises}</span>
         <div className="flex flex-1 gap-1" aria-label={`Exercise ${exerciseIndex + 1} of ${totalExercises}`}>{Array.from({ length: totalExercises }).map((_, index) => <span key={index} className={cn('h-1.5 flex-1 rounded-full', completedExercises[index] ? 'bg-success' : index === exerciseIndex ? 'bg-foreground/55' : 'bg-muted')} />)}</div>
       </div>
-      <section className="rounded-[22px] border border-warning/40 bg-card p-5" role="status">
+      <section className="rounded-[var(--radius-card)] border border-warning/40 bg-card p-5" role="status">
         <div className="flex gap-3"><AlertTriangle className="h-5 w-5 mt-0.5 shrink-0"/><div className="min-w-0 flex-1"><div className="font-semibold">This workout is active in another tab.</div><p className="type-supporting mt-1">Set editing is locked here so two tabs cannot race the same draft. Take over only if this is the tab you want to keep using.</p></div></div>
         <div className="mt-4 rounded-xl bg-muted/50 p-3"><div className="type-eyebrow">Current set</div><div className="mt-1 text-lg font-semibold">{exercise.name}</div><div className="type-caption mt-1">Set {currentSetIndex + 1} · Previous: {previousLabel} · Target: {targetLabel}</div></div>
-        <button onClick={() => environment.takeOver()} className="mt-4 w-full min-h-12 rounded-xl bg-foreground text-background text-sm font-semibold">Take over in this tab</button>
+        <button onClick={() => environment.takeOver()} className="mt-4 w-full min-h-12 rounded-xl bg-energy text-energy-foreground text-sm font-semibold">Take over in this tab</button>
       </section>
     </div>;
   }
@@ -439,7 +439,7 @@ export function SetBySetCard({
 
       {removedSet && <div role="status" className="rounded-xl border border-border bg-muted/35 px-3 py-2.5 flex items-center gap-3"><span className="text-sm flex-1">Set removed.</span><button onClick={undoRemoveSet} className="min-h-10 px-3 rounded-xl text-sm font-semibold flex items-center gap-1.5 hover:bg-muted"><Undo2 className="h-4 w-4"/>Undo</button></div>}
 
-      <section className={cn('rounded-[22px] border p-4', currentSet.completed ? 'border-border bg-muted/30' : 'border-border bg-card')}>
+      <section className={cn('rounded-[var(--radius-card)] border p-4', currentSet.completed ? 'border-border bg-muted/30' : 'border-border bg-card')}>
         <div className="flex items-center justify-between gap-3 mb-4"><div><div className="type-eyebrow">Actual</div><div className="text-sm font-semibold mt-0.5">Set {currentSetIndex + 1} of {exercise.sets.length}</div></div><div className="flex items-center gap-2">{isNewPR && <span className="rounded-full bg-foreground text-background px-2.5 py-1 text-xs font-bold">New PR</span>}{exercise.sets.length > 1 && <button onClick={removeCurrentSet} aria-label={`Remove set ${currentSetIndex + 1}`} className="h-10 w-10 rounded-xl text-muted-foreground hover:text-destructive hover:bg-muted flex items-center justify-center"><Trash2 className="h-4 w-4"/></button>}</div></div>
 
         {isTimed ? <div className="space-y-3"><button onClick={toggleTimed} className="w-full rounded-2xl bg-muted py-5 text-center"><div className="text-4xl font-semibold tabular-nums">{formatTime(timedRunning ? timedSeconds : selectedTime)}</div><div className="type-caption mt-1">{timedRunning ? 'Tap to stop timer' : 'Tap to start timer'}</div></button>{editing === 'time' ? <Input autoFocus type="number" inputMode="numeric" value={selectedTime} onChange={event => setTime(Number(event.target.value))} onBlur={() => setEditing(null)} className="h-12 text-center text-lg tabular-nums" /> : <button onClick={() => setEditing('time')} className="w-full min-h-11 text-sm font-semibold text-muted-foreground">Enter another duration</button>}</div> : <div className={cn('grid gap-3', showWeight ? 'grid-cols-2' : 'grid-cols-1')}>
@@ -456,7 +456,7 @@ export function SetBySetCard({
       <div className="flex gap-2 pb-[max(4px,env(safe-area-inset-bottom))]">
         {(!isFirstSet || !isFirstExercise) && <button onClick={() => { if (!isFirstSet) onSetIndexChange(currentSetIndex - 1); else onPrevExercise(); }} aria-label="Previous set or exercise" className="h-14 w-12 rounded-xl border border-border flex items-center justify-center text-muted-foreground"><ChevronLeft className="h-5 w-5" /></button>}
         {!currentSet.completed && <button onClick={onSkipExercise} className="h-14 px-3 rounded-xl text-sm font-semibold text-muted-foreground flex items-center gap-1"><SkipForward className="h-4 w-4"/>Skip</button>}
-        <button onClick={completeOrAdvance} className="h-14 flex-1 rounded-xl bg-foreground text-background font-bold flex items-center justify-center gap-2 min-w-0">{!currentSet.completed ? <><Check className="h-4 w-4"/>{isTimed ? `Log ${formatTime(selectedTime)}` : isBodyweight ? `Log ${selectedReps} reps` : `Log ${isWeightedBW ? '+' : ''}${numberLabel(selectedWeight)}${weightLabel.replace('+','')} × ${selectedReps}`}</> : isLastSet ? <>{isLastExercise ? (remainingAcrossWorkout > 0 ? 'Review finish' : 'Finish workout') : 'Next exercise'}<ChevronRight className="h-4 w-4"/></> : <>Next set<ChevronRight className="h-4 w-4"/></>}</button>
+        <button onClick={completeOrAdvance} className="h-14 flex-1 rounded-xl bg-energy text-energy-foreground font-bold flex items-center justify-center gap-2 min-w-0">{!currentSet.completed ? <><Check className="h-4 w-4"/>{isTimed ? `Log ${formatTime(selectedTime)}` : isBodyweight ? `Log ${selectedReps} reps` : `Log ${isWeightedBW ? '+' : ''}${numberLabel(selectedWeight)}${weightLabel.replace('+','')} × ${selectedReps}`}</> : isLastSet ? <>{isLastExercise ? (remainingAcrossWorkout > 0 ? 'Review finish' : 'Finish workout') : 'Next exercise'}<ChevronRight className="h-4 w-4"/></> : <>Next set<ChevronRight className="h-4 w-4"/></>}</button>
       </div>
 
       <ExerciseHistorySheet exerciseName={exercise.name} open={historyOpen} onOpenChange={setHistoryOpen} />

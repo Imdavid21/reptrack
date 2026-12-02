@@ -33,7 +33,7 @@ function MiniTrend({ values }: { values: number[] }) {
 }
 
 function MetricCard({ label, value, detail, values, onClick }: { label: string; value: string; detail?: string; values: number[]; onClick: () => void }) {
-  return <button onClick={onClick} className="min-w-0 rounded-[18px] border border-border bg-card p-4 text-left hover:bg-muted/20 transition-colors">
+  return <button onClick={onClick} className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-4 text-left hover:bg-muted/20 transition-colors">
     <div className="flex items-start justify-between gap-3"><span className="type-caption">{label}</span><ChevronRight className="h-4 w-4 text-muted-foreground" /></div>
     <div className="mt-1 text-xl font-semibold tabular-nums tracking-tight">{value}</div>
     {detail && <div className="type-caption mt-0.5">{detail}</div>}
@@ -85,7 +85,7 @@ function GoalProgressBar({ start, current, target, unit }: GoalProgress) {
 
 function AttentionCard({ finding, values, onClick, goalProgress }: { finding: DataroomFinding; values: number[]; onClick: () => void; goalProgress?: GoalProgress | null }) {
   const action = finding.actionKind === 'keep' ? 'On track' : finding.actionKind;
-  return <button onClick={onClick} className="rounded-[20px] border border-border bg-card p-4 text-left hover:bg-muted/20 transition-colors">
+  return <button onClick={onClick} className="rounded-[var(--radius-card)] border border-border bg-card p-4 text-left hover:bg-muted/20 transition-colors">
     <div className="flex items-center justify-between gap-3"><span className="rounded-md bg-muted px-2 py-1 type-meta uppercase">{action}</span><ConfidenceMark value={finding.confidence} compact /></div>
     <h3 className="mt-3 text-base font-semibold leading-5">{finding.title}</h3>
     <p className="mt-1 type-caption line-clamp-2">{finding.signal}</p>

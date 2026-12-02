@@ -34,7 +34,7 @@ export default function SettingsAdvanced() {
     <div className="mx-auto max-w-[700px] pb-12">
       <header className="mb-6"><div className="type-eyebrow">Settings</div><h1 className="type-page-title mt-1">Advanced</h1><p className="type-supporting mt-1">Integrations, adaptive diagnostics, installation, and application maintenance.</p></header>
 
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-6">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-6">
         <Row icon={Server} title="ChatGPT data connection" detail="MCP status, available tools, and setup" onClick={() => navigate('/app/settings/mcp')} />
         <Row icon={Workflow} title="Adaptive lifecycle" detail="Inspect lifecycle and progression diagnostics" onClick={() => navigate('/app/settings/advanced/lifecycle')} />
       </section>

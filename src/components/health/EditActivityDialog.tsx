@@ -235,7 +235,7 @@ export function EditActivityDialog({ burn, onClose, onSave, onDelete }: Props) {
                 <button
                   onClick={handleSave}
                   disabled={numericValue <= 0 || saving}
-                  className="flex-1 py-3 rounded-xl bg-foreground text-background text-sm font-medium disabled:opacity-50"
+                  className="flex-1 py-3 rounded-xl bg-energy text-energy-foreground text-sm font-medium disabled:opacity-50"
                 >
                   {saving ? 'Saving…' : 'Save'}
                 </button>

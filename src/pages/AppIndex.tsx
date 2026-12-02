@@ -12,7 +12,7 @@ function AuthLoader() {
 }
 
 function PreferencesError({ retry, busy }: { retry: () => void; busy: boolean }) {
-  return <div className="min-h-screen bg-background px-4 flex items-center justify-center"><div className="w-full max-w-sm rounded-[20px] border border-border bg-card p-5 text-center"><h1 className="type-card-title">Could not load your settings</h1><p className="type-supporting mt-2">Your data has not been replaced with defaults. Check the connection and try again.</p><button type="button" disabled={busy} onClick={retry} className="mt-5 min-h-11 w-full rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50">{busy ? 'Retrying…' : 'Try again'}</button></div></div>;
+  return <div className="min-h-screen bg-background px-4 flex items-center justify-center"><div className="w-full max-w-sm rounded-[var(--radius-card)] border border-border bg-card p-5 text-center"><h1 className="type-card-title">Could not load your settings</h1><p className="type-supporting mt-2">Your data has not been replaced with defaults. Check the connection and try again.</p><button type="button" disabled={busy} onClick={retry} className="mt-5 min-h-11 w-full rounded-xl bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50">{busy ? 'Retrying…' : 'Try again'}</button></div></div>;
 }
 
 export default function AppIndex() {

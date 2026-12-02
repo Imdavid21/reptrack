@@ -93,7 +93,7 @@ function PatternRow({ state }: { state: AdaptivePatternState }) {
                     repRangeHigh: 12,
                   })}
                   disabled={startPattern.isPending}
-                  className="w-full py-2 rounded-xl bg-foreground text-background text-sm font-bold disabled:opacity-50"
+                  className="w-full py-2 rounded-xl bg-energy text-energy-foreground text-sm font-bold disabled:opacity-50"
                 >
                   {historySeed ? 'Confirm and start' : 'Start lifecycle'}
                 </button>

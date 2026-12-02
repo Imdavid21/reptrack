@@ -20,12 +20,12 @@ export default function SettingsData() {
 
       {advanced.settings.enabled && <>
         <div className="type-eyebrow px-1 mb-2">Exports</div>
-        <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+        <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
           <Row icon={Download} title="Coach Report" detail="Markdown + JSON" onClick={() => navigate('/app/settings/data/coach-report')} />
         </section>
 
         <div className="type-eyebrow px-1 mb-2">Imports</div>
-        <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+        <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
           <Row icon={FileUp} title="Strong / Hevy" detail="Workout CSV" onClick={() => navigate('/app/settings/data/import-workouts')} />
         </section>
       </>}

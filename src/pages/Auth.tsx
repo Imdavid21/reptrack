@@ -1,3 +1,4 @@
+import { Logo } from '@/components/layout/Logo';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -224,9 +225,7 @@ export default function Auth() {
   if (authLoading && (!isRecoveryPage || hasRecoveryLink)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-2xl font-bold tracking-tight animate-pulse">
-          REPTRACK<span className="text-muted-foreground"> </span>FITNESS
-        </div>
+        <div className="animate-pulse"><Logo size="lg" /></div>
       </div>
     );
   }
@@ -262,8 +261,8 @@ export default function Auth() {
       >
         {/* Header */}
         <motion.div variants={itemVariants} className="text-center space-y-2">
-          <Link to="/" className="text-2xl font-bold tracking-tight inline-block hover:opacity-80 transition-opacity">
-            REPTRACK<span className="text-muted-foreground"> </span>FITNESS
+          <Link to="/" className="inline-flex justify-center hover:opacity-80 transition-opacity" aria-label="RepTrack home">
+            <Logo size="lg" />
           </Link>
           <p className="type-caption">
             {step === 'email' && 'Enter your email to get started'}
@@ -376,7 +375,7 @@ export default function Auth() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-14 rounded-2xl bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full h-14 rounded-2xl bg-energy text-energy-foreground text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   {loading ? 'Checking...' : 'Continue with Email'}
@@ -452,7 +451,7 @@ export default function Auth() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-14 rounded-2xl bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-14 rounded-2xl bg-energy text-energy-foreground text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading
@@ -494,7 +493,7 @@ export default function Auth() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-14 rounded-2xl bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-14 rounded-2xl bg-energy text-energy-foreground text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? 'Sending...' : 'Send Reset Link'}
@@ -559,7 +558,7 @@ export default function Auth() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-14 rounded-2xl bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full h-14 rounded-2xl bg-energy text-energy-foreground text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? 'Updating...' : 'Update Password'}

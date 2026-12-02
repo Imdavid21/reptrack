@@ -49,7 +49,7 @@ export default function FlightRecorder() {
     <div className="mx-auto max-w-[900px] pb-12">
       <header className="mb-5"><h1 className="type-page-title">Flight Recorder</h1></header>
 
-      {!!events.events.length && <section className="rounded-[20px] border border-border bg-card overflow-hidden mb-5">
+      {!!events.events.length && <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden mb-5">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3"><span className="text-sm font-semibold">Coach events</span><button onClick={() => navigate('/app/settings/mcp')} className="type-action">MCP</button></div>
         <div className="divide-y divide-border">{events.events.slice(0, 8).map(event => {
           const payload = event.payload || {};
@@ -58,7 +58,7 @@ export default function FlightRecorder() {
         })}</div>
       </section>}
 
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3"><span className="text-sm font-semibold">Sessions</span><span className="type-caption">90D</span></div>
         <div className="divide-y divide-border">{sessions.map(session => <button key={session.id} onClick={() => navigate(`/app/dataroom/workout/${session.id}`)} className="w-full px-4 py-3 text-left grid grid-cols-[minmax(0,1fr)_auto] gap-4 hover:bg-muted/30"><div className="min-w-0"><div className="text-sm font-semibold truncate">{session.name}</div><div className="type-caption mt-1">{session.date} · {session.sets} sets{session.duration ? ` · ${session.duration} min` : ''}</div><div className="mt-2 flex flex-wrap gap-2">{session.changed > 0 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.changed} changed</span>}{session.pain > 0 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.pain} pain flags</span>}{session.completion > 0 && session.completion < 100 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.completion}%</span>}</div></div><ChevronRight className="h-4 w-4 text-muted-foreground mt-1"/></button>)}{!sessions.length && <div className="p-5 type-caption">No completed sessions.</div>}</div>
       </section>

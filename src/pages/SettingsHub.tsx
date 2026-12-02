@@ -42,35 +42,35 @@ export default function SettingsHub() {
       <header className="mb-6"><h1 className="type-page-title">Settings</h1></header>
 
       <div className="type-eyebrow px-1 mb-2">Account</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={User} title="Account & profile" detail={preferences?.name || 'Body details and sign-in'} onClick={() => navigate('/app/settings/account')} />
         <Row icon={Target} title="Goals" detail={preferences?.weight_goal ? `${preferences.weight_goal_type || 'Goal'} · ${preferences.weight_goal} kg` : 'Weight, training, sleep, nutrition'} onClick={() => navigate('/app/settings/account#goals')} />
       </section>
 
       <div className="type-eyebrow px-1 mb-2">Mode</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={Gauge} title="Advanced Mode" detail={advanced.settings.enabled ? 'On' : 'Off'} trailing={<SwitchControl disabled={advanced.save.isPending} checked={advanced.settings.enabled} label="Advanced Mode" onChange={async () => { try { await advanced.setEnabled(!advanced.settings.enabled); } catch { toast.error('Advanced Mode was not updated.'); } }} />} />
       </section>
 
       <div className="type-eyebrow px-1 mb-2">Appearance</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={isDark ? Moon : Sun} title="Theme" detail={isDark ? 'Dark' : 'Light'} trailing={<button onClick={toggleTheme} className="min-h-10 px-3 rounded-xl bg-muted text-xs font-semibold">{isDark ? 'Light' : 'Dark'}</button>} />
       </section>
 
       <div className="type-eyebrow px-1 mb-2">Training</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={Dumbbell} title="Keep screen awake" detail="During workouts" trailing={<SwitchControl checked={device.keepScreenAwake} label="Keep screen awake during workouts" onChange={() => updateDevicePreference('keepScreenAwake', !device.keepScreenAwake)} />} />
       </section>
 
       <div className="type-eyebrow px-1 mb-2">Nutrition & energy</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={TrendingDown} title="Deficit mode" detail={deficitMode ? `${preferences?.daily_deficit_target ?? 500} kcal` : 'Off'} trailing={<SwitchControl disabled={pending} checked={deficitMode} label="Deficit mode" onChange={() => update({ deficit_mode_enabled: !deficitMode })} />} />
         {deficitMode && <ChoiceRow disabled={pending} label="Daily deficit" value={preferences?.daily_deficit_target ?? 500} options={[{ label: '250', value: 250 }, { label: '500', value: 500 }, { label: '750', value: 750 }, { label: '1000', value: 1000 }]} onChange={value => update({ daily_deficit_target: Number(value) })} />}
         <Row icon={Settings2} title="Energy & nutrition goals" detail={`${calorieMode} · ${proteinMode}`} onClick={() => navigate('/app/settings/account#nutrition')} />
       </section>
 
       <div className="type-eyebrow px-1 mb-2">Data</div>
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border">
+      <section className="rounded-[var(--radius-card)] border border-border bg-card overflow-hidden divide-y divide-border">
         <Row icon={Database} title="Health & data" detail="Export · import" onClick={() => navigate('/app/settings/data')} />
         <Row icon={Wrench} title="Advanced settings" detail="MCP · lifecycle · maintenance" onClick={() => navigate('/app/settings/advanced')} />
       </section>

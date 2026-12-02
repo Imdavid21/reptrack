@@ -48,7 +48,7 @@ export function ExerciseProgressChart({ exposures }: { exposures: Array<{ date: 
   }));
   if (data.length < 2) return <Empty>At least two comparable exposures are needed for a progression chart.</Empty>;
   const hasE1rm = data.some(row => row.e1rm > 0);
-  return <div className="h-64 rounded-[18px] border border-border bg-card p-3">
+  return <div className="h-64 rounded-[var(--radius-card)] border border-border bg-card p-3">
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={data} margin={{ left: -14, right: 8, top: 10, bottom: 0 }}>
         <CartesianGrid vertical={false} {...grid} />
@@ -83,7 +83,7 @@ export function NutritionTrendCharts({ meals, calorieTarget, proteinTarget }: { 
     }));
   if (data.length < 2) return <Empty>At least two logged nutrition days are needed to show intake trends.</Empty>;
   return <div className="grid gap-4 md:grid-cols-2">
-    <div className="rounded-[18px] border border-border bg-card p-3">
+    <div className="rounded-[var(--radius-card)] border border-border bg-card p-3">
       <div className="mb-2 text-sm font-semibold">Calories</div>
       <div className="h-48"><ResponsiveContainer><LineChart data={data} margin={{ left: -12, right: 8, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} {...grid} />
@@ -94,7 +94,7 @@ export function NutritionTrendCharts({ meals, calorieTarget, proteinTarget }: { 
         <Line type="monotone" dataKey="calories" stroke="hsl(var(--foreground))" strokeWidth={2.5} dot={{ r: 3 }} />
       </LineChart></ResponsiveContainer></div>
     </div>
-    <div className="rounded-[18px] border border-border bg-card p-3">
+    <div className="rounded-[var(--radius-card)] border border-border bg-card p-3">
       <div className="mb-2 text-sm font-semibold">Protein</div>
       <div className="h-48"><ResponsiveContainer><LineChart data={data} margin={{ left: -12, right: 8, top: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} {...grid} />
@@ -131,7 +131,7 @@ export function MuscleVolumeTimeline({ sets }: { sets: Array<{ workout_date?: st
     return { keys, data };
   }, [sets]);
   if (data.length < 2 || !keys.length) return <Empty>More training history is needed to show weekly muscle-volume distribution.</Empty>;
-  return <div className="h-72 rounded-[18px] border border-border bg-card p-3"><ResponsiveContainer><BarChart data={data} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+  return <div className="h-72 rounded-[var(--radius-card)] border border-border bg-card p-3"><ResponsiveContainer><BarChart data={data} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
     <CartesianGrid vertical={false} {...grid} />
     <XAxis dataKey="week" tick={axis} axisLine={false} tickLine={false} />
     <YAxis tick={axis} tickFormatter={formatChartNumber} axisLine={false} tickLine={false} />
@@ -149,7 +149,7 @@ export function RecoveryTimeline({ metrics, readiness, workouts }: { metrics: Ar
     return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [metrics, readiness, workouts]);
   if (data.length < 2) return <Empty>More sleep or readiness history is needed for a recovery timeline.</Empty>;
-  return <div className="h-64 rounded-[18px] border border-border bg-card p-3"><ResponsiveContainer><ComposedChart data={data} margin={{ left: -12, right: 8, top: 8, bottom: 0 }}>
+  return <div className="h-64 rounded-[var(--radius-card)] border border-border bg-card p-3"><ResponsiveContainer><ComposedChart data={data} margin={{ left: -12, right: 8, top: 8, bottom: 0 }}>
     <CartesianGrid vertical={false} {...grid} />
     <XAxis dataKey="label" tick={axis} axisLine={false} tickLine={false} minTickGap={22} />
     <YAxis yAxisId="hours" tick={axis} tickFormatter={formatChartNumber} axisLine={false} tickLine={false} />
@@ -182,7 +182,7 @@ export function ActivityTimeline({ activities }: { activities: Array<{ date: str
     return { keys, data };
   }, [activities]);
   if (data.length < 2 || !keys.length) return <Empty>More activity history is needed for a weekly timeline.</Empty>;
-  return <div className="h-64 rounded-[18px] border border-border bg-card p-3"><ResponsiveContainer><BarChart data={data} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
+  return <div className="h-64 rounded-[var(--radius-card)] border border-border bg-card p-3"><ResponsiveContainer><BarChart data={data} margin={{ left: -10, right: 8, top: 8, bottom: 0 }}>
     <CartesianGrid vertical={false} {...grid} />
     <XAxis dataKey="week" tick={axis} axisLine={false} tickLine={false} />
     <YAxis tick={axis} tickFormatter={formatChartNumber} axisLine={false} tickLine={false} />
@@ -199,7 +199,7 @@ export function PhysiqueChangeChart({ first, latest }: { first?: Record<string, 
     .filter(row => row.first != null && row.latest != null)
     .map(row => ({ ...row, first: roundChartNumber(Number(row.first)), latest: roundChartNumber(Number(row.latest)) }));
   if (data.length < 2) return <Empty>More repeated body measurements are needed for a change diagram.</Empty>;
-  return <div className="h-64 rounded-[18px] border border-border bg-card p-3"><ResponsiveContainer><ComposedChart data={data} layout="vertical" margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
+  return <div className="h-64 rounded-[var(--radius-card)] border border-border bg-card p-3"><ResponsiveContainer><ComposedChart data={data} layout="vertical" margin={{ left: 4, right: 16, top: 8, bottom: 0 }}>
     <CartesianGrid horizontal={false} {...grid} />
     <XAxis type="number" tick={axis} tickFormatter={formatChartNumber} axisLine={false} tickLine={false} domain={['dataMin - 2', 'dataMax + 2']} />
     <YAxis type="category" dataKey="label" tick={axis} axisLine={false} tickLine={false} width={48} />
@@ -237,7 +237,7 @@ export function RelationshipCharts({ metrics, sets, energy, weightPoints }: { me
   }, [energy, weightPoints]);
 
   return <div className="grid gap-4 md:grid-cols-2">
-    <div className="rounded-[18px] border border-border bg-card p-3">
+    <div className="rounded-[var(--radius-card)] border border-border bg-card p-3">
       <div className="mb-1 text-sm font-semibold">Sleep vs training volume</div>
       <p className="type-caption mb-2">Association only. Volume is load × reps on matched days.</p>
       <div className="h-52">{sleepPerformance.length >= 3 ? <ResponsiveContainer><ScatterChart margin={{ left: -8, right: 8, top: 8, bottom: 0 }}>
@@ -248,7 +248,7 @@ export function RelationshipCharts({ metrics, sets, energy, weightPoints }: { me
         <Scatter data={sleepPerformance} fill="hsl(var(--foreground))" />
       </ScatterChart></ResponsiveContainer> : <Empty>At least three matched sleep and training days are needed.</Empty>}</div>
     </div>
-    <div className="rounded-[18px] border border-border bg-card p-3">
+    <div className="rounded-[var(--radius-card)] border border-border bg-card p-3">
       <div className="mb-1 text-sm font-semibold">Energy balance vs weight trend</div>
       <p className="type-caption mb-2">Association only. Missing intake days are excluded.</p>
       <div className="h-52">{balanceWeight.length >= 3 ? <ResponsiveContainer><ScatterChart margin={{ left: -8, right: 8, top: 8, bottom: 0 }}>
