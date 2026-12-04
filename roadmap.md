@@ -17,3 +17,4 @@
 - [ ] Publish so the hosted assistant connection serves MCP v2 (waiting on user)
 
 - [x] Fix finished-workout overlaps, compare matched previous/current exercises, and explain score reasons
+- [ ] Investigate and fix false unfinished workouts, unintended starts/restarts, stray sessions, and workout lifecycle glitches
