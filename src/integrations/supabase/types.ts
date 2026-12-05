@@ -1509,6 +1509,9 @@ export type Database = {
           training_focus: string | null
           training_split: string | null
           units_system: string | null
+          name: string | null
+          default_rest_seconds: number | null
+          auto_rest_timer: boolean | null
           updated_at: string | null
           user_id: string
           weekly_workout_goal: number | null
@@ -1552,6 +1555,9 @@ export type Database = {
           training_focus?: string | null
           training_split?: string | null
           units_system?: string | null
+          name?: string | null
+          default_rest_seconds?: number | null
+          auto_rest_timer?: boolean | null
           updated_at?: string | null
           user_id: string
           weekly_workout_goal?: number | null
@@ -1594,6 +1600,9 @@ export type Database = {
           training_focus?: string | null
           training_split?: string | null
           units_system?: string | null
+          name?: string | null
+          default_rest_seconds?: number | null
+          auto_rest_timer?: boolean | null
           updated_at?: string | null
           user_id?: string
           weekly_workout_goal?: number | null

@@ -256,6 +256,24 @@ export const EXERCISE_ALIASES: Record<string, string> = {
   'stiff leg deadlifts': 'Stiff Leg Deadlift',
   'stiff legged deadlift': 'Stiff Leg Deadlift',
   'close grip bench': 'Close Grip Bench Press',
+
+  // Split-template exercises registered as their own canonical identities (distinct equipment stays distinct).
+  'single-arm triceps pushdown': 'Single-Arm Tricep Pushdown',
+  'single-arm tricep pushdown': 'Single-Arm Tricep Pushdown',
+  'hanging knee raise': 'Hanging Knee Raises',
+  'hanging leg raise': 'Hanging Leg Raise',
+  'wrist extension': 'Wrist Extension',
+  'cable crunch': 'Cable Crunch',
+  'hack squat': 'Hack Squat',
+  'hip abduction': 'Hip Abduction',
+  'chest-biased dips': 'Chest-Biased Dips',
+  'high-to-low cable fly': 'High-to-Low Cable Fly',
+  'smith machine overhead press': 'Smith Machine Overhead Press',
+  'cable lateral raise': 'Cable Lateral Raise',
+  'cable woodchopper': 'Cable Woodchopper',
+  'wrist curl': 'Wrist Curl',
+  'dumbbell shrug': 'Dumbbell Shrug',
+  'high/wide leg press': 'High/Wide Leg Press',
 };
 
 /**

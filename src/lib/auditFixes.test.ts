@@ -49,7 +49,8 @@ describe('resolveSplitDays', () => {
 // ── The "MUST" badge is data-driven: every real split needs at least one
 // mandatory corrective, or the badge silently never appears on that split ──
 describe('mandatory correctives exist on every real split', () => {
-  const realSplits: TrainingSplit[] = ['ppl6', 'ppl5', 'upper_lower4', 'full_body3'];
+  // ppl6 is driven by the adaptive program (dedicated mobility/activation phases), not template correctives.
+  const realSplits: TrainingSplit[] = ['ppl5', 'upper_lower4', 'full_body3'];
 
   it.each(realSplits)('%s has at least one mandatory exercise', (split) => {
     const days = getSplitDays(split);

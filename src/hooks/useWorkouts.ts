@@ -198,7 +198,7 @@ export function useWorkouts() {
   const updateWorkoutMutation = useMutation({
     mutationFn: async (workout: Partial<Workout> & { id: string }) => {
       if (!user) throw new Error('Not authenticated');
-      const patch: Record<string, any> = {};
+      const patch: Record<string, unknown> = {};
       if (workout.workout_duration_minutes !== undefined && !validWorkoutMinutes(workout.workout_duration_minutes)) {
         throw new Error(`Workout duration must be between 1 and ${MAX_WORKOUT_MINUTES} minutes.`);
       }
@@ -209,7 +209,7 @@ export function useWorkouts() {
       if (workout.completed_at !== undefined) patch.completed_at = workout.completed_at;
       if (workout.workout_duration_minutes !== undefined) patch.workout_duration_minutes = workout.workout_duration_minutes;
 
-      const { data, error } = await supabase.from('workouts').update(patch).eq('id', workout.id).eq('user_id', user.id).select().single();
+      const { data, error } = await supabase.from('workouts').update(patch as import('@/integrations/supabase/types').TablesUpdate<'workouts'>).eq('id', workout.id).eq('user_id', user.id).select().single();
       if (error) throw error;
 
       if (workout.workout_duration_minutes !== undefined) {
