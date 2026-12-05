@@ -84,11 +84,14 @@ export function workoutNetKcal(workout: any, weightKg: number): number {
 }
 
 /**
- * A workout counts toward the day only once it is genuinely finished and not
- * skipped - an in-progress session has no trustworthy duration yet.
+ * A workout counts toward the day once it is finished and not skipped. A started
+ * but unfinished session never counts. Assistant-logged and imported workouts
+ * have a saved duration but no timestamps at all, and used to count as zero.
  */
 export function isCountableWorkout(workout: any): boolean {
-  return !workout.is_skipped && !!workout.completed_at;
+  if (workout.is_skipped) return false;
+  if (workout.completed_at) return true;
+  return !workout.started_at && Number(workout.workout_duration_minutes) > 0;
 }
 
 /**

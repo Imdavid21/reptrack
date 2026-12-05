@@ -453,7 +453,8 @@ export function CalorieTrackerCompact() {
   };
 
   const progressPercent = Math.min((totalCalories / cap) * 100, 100);
-  const overCap = totalCalories > cap + totalBurned;
+  // The modelled target already includes today's activity; only the legacy cap needs it added.
+  const overCap = totalCalories > (energy.model ? cap : cap + totalBurned);
   // netDeficit = maintenance - eaten + burned, so with nothing logged yet
   // today it equals the FULL maintenance figure - mathematically a "deficit,"
   // but showing that as an already-hit green goal before a single meal is

@@ -357,11 +357,18 @@ export function nutritionCompleteness(day: NutritionDay, typicalCalories?: numbe
   return { score, confidence: score >= 0.8 ? 'high' : score >= 0.55 ? 'medium' : 'low', complete: score >= 0.7 };
 }
 
-function trendDeltaKg(days: CalibrationDay[]): { delta: number; weighIns: number } | null {
+function trendDeltaKg(days: CalibrationDay[]): { delta: number; weighIns: number; separationDays: number } | null {
   const weighted = days.filter(day => validWeight(Number(day.weightKg)));
   if (weighted.length < 4) return null;
   const third = Math.max(2, Math.floor(weighted.length / 3));
-  return { delta: median(weighted.slice(-third).map(day => Number(day.weightKg))) - median(weighted.slice(0, third).map(day => Number(day.weightKg))), weighIns: weighted.length };
+  const first = weighted.slice(0, third), last = weighted.slice(-third);
+  const meanDay = (group: CalibrationDay[]) => group.reduce((sum, day) => sum + localNoon(day.date).getTime(), 0) / group.length / DAY_MS;
+  return {
+    delta: median(last.map(day => Number(day.weightKg))) - median(first.map(day => Number(day.weightKg))),
+    weighIns: weighted.length,
+    // The change happens between the centres of the two groups, not across the whole window.
+    separationDays: Math.max(1, meanDay(last) - meanDay(first)),
+  };
 }
 
 export function calibrateEnergyModel(days: CalibrationDay[], previousAdjustment = 0): CalibrationResult {
@@ -379,8 +386,7 @@ export function calibrateEnergyModel(days: CalibrationDay[], previousAdjustment 
 
   const averageIntake = usable.reduce((sum, day) => sum + day.calories, 0) / usable.length;
   const averagePredicted = usable.reduce((sum, day) => sum + day.predictedTdee, 0) / usable.length;
-  const elapsed = Math.max(1, span);
-  const observedTdee = averageIntake - trend.delta * KCAL_PER_KG_BODY_MASS / elapsed;
+  const observedTdee = averageIntake - trend.delta * KCAL_PER_KG_BODY_MASS / trend.separationDays;
   const rawError = clamp(observedTdee - averagePredicted, -500, 500);
   const confidence: EnergyConfidence = qualityScore >= 0.85 && span >= 28 ? 'high' : 'medium';
   const learningRate = confidence === 'high' ? 0.25 : 0.12;

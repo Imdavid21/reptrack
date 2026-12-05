@@ -66,6 +66,11 @@ describe('estimateDayActivity', () => {
     expect(estimateDayActivity({ date: '2026-08-10', workouts: [{ ...workout, completed_at: null }], burns: [], weight }).total).toBe(0);
   });
 
+  it('counts a duration-only workout (assistant or import) but not a started, unfinished one', () => {
+    const logged = { ...workout, started_at: null, completed_at: null, workout_duration_minutes: 45 };
+    expect(estimateDayActivity({ date: '2026-08-10', workouts: [logged], burns: [], weight }).total).toBeGreaterThan(0);
+  });
+
   it('uses the saved active duration and never subtracts a pause twice', () => {
     expect(timingFromWorkout(workout).elapsedMinutes).toBeCloseTo(85, 6);
     expect(timingFromWorkout({ ...workout, started_at: null, completed_at: null, workout_duration_minutes: 40 })).toEqual({ elapsedMinutes: 40, pausedSeconds: 0 });

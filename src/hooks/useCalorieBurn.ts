@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { calculateWorkoutCalories as estimateWorkoutCalories } from '@/lib/workoutCalories';
 import { calculateBMR as sharedCalculateBMR } from '@/lib/metabolism';
 import { effectiveWeightAt } from '@/lib/energyEngineV3';
-import { timingFromWorkout, workoutNetKcal } from '@/lib/dayActivity';
+import { isCountableWorkout, timingFromWorkout, workoutNetKcal } from '@/lib/dayActivity';
 import { fetchAllRows } from '@/lib/supabasePaging';
 import { saveWorkoutActivity } from '@/lib/workoutActivity';
 
@@ -111,7 +111,7 @@ export function useCalorieBurn(date?: Date) {
   const calculateStepCalories = (steps: number) => Math.round(steps * (0.04 * (weightKg / 70)));
   const calculateBMR = (age: number, heightCm: number, gender: 'male' | 'female') => sharedCalculateBMR(weightKg, heightCm, age, gender);
 
-  const workoutSummaries = todayWorkouts.filter(workout => !!workout.completed_at).map(workout => {
+  const workoutSummaries = todayWorkouts.filter(workout => isCountableWorkout(workout)).map(workout => {
     const calculatedDuration = calculateWorkoutDuration(workout);
     const calculatedCalories = calculatedDuration > 0 ? Math.round(workoutNetKcal(workout, weightKg)) : 0;
     return { ...workout, calculatedDuration, calculatedCalories };

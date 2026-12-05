@@ -222,3 +222,14 @@ describe('daily targets and model versioning', () => {
     expect(model.proteinTarget).toBe(170);
   });
 });
+
+describe('calibration weight-change rate', () => {
+  it('divides the weight change by the time between the compared weigh-in groups, not the whole window', () => {
+    // 36 days, weight falls steadily 0.05 kg/day = 385 kcal/day deficit; eating 2000 means TDEE ~2385.
+    const days = Array.from({ length: 36 }, (_, i) => ({ date: new Date(2026, 0, 1 + i, 12).toISOString().slice(0, 10), calories: 2000, mealTypes: ['breakfast', 'lunch', 'dinner'], predictedTdee: 2300, weightKg: 80 - 0.05 * i }));
+    const result = calibrateEnergyModel(days, 0);
+    expect(result.eligible).toBe(true);
+    expect(result.observedTdee).toBeGreaterThan(2350);
+    expect(result.observedTdee).toBeLessThan(2420);
+  });
+});
