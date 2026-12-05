@@ -15,6 +15,7 @@ import { localDateKey } from '@/lib/dateKey';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/lib/haptics';
+import { toast } from '@/lib/toast';
 
 const WORKING_PHASES = ['primary','compound','specialization','accessory','core'];
 const storedSession = (userId: string): SessionKey | null => { const value = window.localStorage.getItem(`reptrack-next-session:${userId}`); return PPL_SEQUENCE.includes(value as SessionKey) ? value as SessionKey : null; };
@@ -24,7 +25,7 @@ export default function AdvancedSessionStart() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { settings } = useAdvancedMode();
-  const { saveDraft } = useDraftWorkout();
+  const { saveDraft, resumable, conflict } = useDraftWorkout();
   const { getLastUsed } = useLastUsedWeights();
   const [key, setKey] = useState<SessionKey>('push_a');
   const [timeBudget, setTimeBudget] = useState<number | null>(null);
@@ -59,6 +60,8 @@ export default function AdvancedSessionStart() {
 
   const start = () => {
     if (!user || key === 'recovery') { navigate('/app/train'); return; }
+    // Never replace a workout that already has logged sets; send the user back into it.
+    if (resumable || conflict) { toast.error('Finish or discard your unfinished workout first.'); navigate('/app/train'); return; }
     const startedAt = new Date();
     const exercises: WorkoutExercise[] = plan.map((item, exerciseIndex) => {
       const last = getLastUsed(item.name);

@@ -10,6 +10,7 @@
  */
 
 import { MovementPatternDef, RosterVariation, StrengthCurveProfile, StrengthZone } from './adaptiveRoster';
+import { parseDateKey } from './dateKey';
 
 export interface AdaptiveConfig {
   /** Hard cap on lifecycle duration in weeks - forces rotation even if progress continues. */
@@ -114,7 +115,7 @@ export function checkEndTrigger(
   }
 
   // 4. Hard cap on lifecycle duration, even if progress is still being made.
-  const weeksElapsed = (today.getTime() - new Date(lifecycle.start_date).getTime()) / (7 * 24 * 60 * 60 * 1000);
+  const weeksElapsed = (today.getTime() - parseDateKey(lifecycle.start_date).getTime()) / (7 * 24 * 60 * 60 * 1000);
   if (weeksElapsed >= config.lifecycleMaxWeeks) {
     return {
       type: 'duration_cap',

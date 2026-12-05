@@ -49,6 +49,9 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
   const seen = useRef<Set<string>>(new Set());
   const dismissedNote = useRef<string | null>(null);
   const lastPayload = useRef<string>('');
+  // Once a session is ended, a late tick must not republish it as active.
+  const endedRef = useRef(false);
+  const publishChain = useRef<Promise<unknown>>(Promise.resolve());
 
   const { active } = input;
 
@@ -67,7 +70,8 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
 
   // Publish the session snapshot (throttled by payload equality).
   useEffect(() => {
-    if (!user || !active) return;
+    if (!active) endedRef.current = false;
+    if (!user || !active || endedRef.current) return;
     const snap = snapshotOf(input);
     const payload = {
       user_id: user.id,
@@ -89,7 +93,10 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     const fingerprint = JSON.stringify({ ...payload, started_at: null, elapsed_seconds: Math.floor(input.elapsedSeconds / 15) });
     if (fingerprint === lastPayload.current) return;
     lastPayload.current = fingerprint;
-    void supabase.from('live_workout_sessions').upsert(payload, { onConflict: 'user_id' }).then(({ error }) => {
+    // Serialised so a slow publish can never land after the 'ended' update.
+    publishChain.current = publishChain.current.catch(() => {}).then(async () => {
+      if (endedRef.current) return;
+      const { error } = await supabase.from('live_workout_sessions').upsert(payload, { onConflict: 'user_id' });
       if (error) console.warn('[live-session] publish failed:', error.message);
     });
   }, [user, active, input]);
@@ -136,6 +143,8 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
 
   const endSession = useCallback(async () => {
     if (!user) return;
+    endedRef.current = true;
+    await publishChain.current.catch(() => {});
     await supabase.from('live_workout_sessions').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('user_id', user.id);
     lastPayload.current = '';
   }, [user]);

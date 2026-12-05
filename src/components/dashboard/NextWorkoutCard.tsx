@@ -12,6 +12,7 @@ import type { WorkoutExercise } from '@/hooks/useWorkouts';
 import { PPL_PROGRAM, PPL_SEQUENCE, resolveNextSession, SessionKey, sessionKeyFromWorkout } from '@/lib/adaptivePpl';
 import { localDateKey } from '@/lib/dateKey';
 import { haptic } from '@/lib/haptics';
+import { toast } from '@/lib/toast';
 
 const WORKING_PHASES = ['primary', 'compound', 'specialization', 'accessory', 'core'];
 const storedSession = (userId: string): SessionKey | null => {
@@ -24,7 +25,7 @@ const exerciseType = (name: string): WorkoutExercise['exerciseType'] => /pull-?u
 export function NextWorkoutCard() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { saveDraft } = useDraftWorkout();
+  const { saveDraft, resumable, conflict } = useDraftWorkout();
   const { getLastUsed } = useLastUsedWeights();
   const advanced = useAdvancedMode();
   const [key, setKey] = useState<SessionKey>('push_a');
@@ -53,6 +54,8 @@ export function NextWorkoutCard() {
 
   const startNow = () => {
     if (!user || key === 'recovery') { navigate('/app/train'); return; }
+    // Never replace a workout that already has logged sets; send the user back into it.
+    if (resumable || conflict) { toast.error('Finish or discard your unfinished workout first.'); navigate('/app/train'); return; }
     if (advanced.settings.enabled) { navigate('/app/lab/session'); return; }
     const startedAt = new Date();
     const exercises: WorkoutExercise[] = working.map((item, exerciseIndex) => {

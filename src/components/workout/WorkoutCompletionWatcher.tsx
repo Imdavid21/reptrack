@@ -5,13 +5,13 @@ import { useAdvancedMode, enqueueCoachEvent } from '@/hooks/useAdvancedMode';
 import { supabase } from '@/integrations/supabase/client';
 import { getQueuedItems } from '@/lib/offlineSyncQueue';
 import { sessionQuality } from '@/lib/advanced/engine';
-import type { DraftWorkout } from '@/hooks/useDraftWorkout';
+import { draftStorageKey, type DraftWorkout } from '@/hooks/useDraftWorkout';
 
 const SNAPSHOT_PREFIX = 'reptrack-workout-completion:';
 
 function readDraft(userId: string): DraftWorkout | null {
   try {
-    const raw = window.localStorage.getItem(`fittrack_draft_workout_${userId}`);
+    const raw = window.localStorage.getItem(draftStorageKey(userId));
     return raw ? JSON.parse(raw) as DraftWorkout : null;
   } catch {
     return null;
@@ -61,6 +61,8 @@ function completionPayload(draft: DraftWorkout) {
 
 export function WorkoutCompletionWatcher() {
   const { user } = useAuth();
+  // Key to the account id: a token refresh swaps the user object but must not restart the watcher.
+  const userId = user?.id;
   const advanced = useAdvancedMode();
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,9 +70,9 @@ export function WorkoutCompletionWatcher() {
   const handling = useRef(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const check = async () => {
-      const current = readDraft(user.id);
+      const current = readDraft(userId);
       if (current) {
         if (hasLoggedWork(current)) previousDraft.current = current;
         return;
@@ -86,7 +88,7 @@ export function WorkoutCompletionWatcher() {
       handling.current = true;
       try {
         const [{ data: stored }, queued] = await Promise.all([
-          supabase.from('workouts').select('id').eq('id', finished.saveId).eq('user_id', user.id).maybeSingle(),
+          supabase.from('workouts').select('id').eq('id', finished.saveId).eq('user_id', userId).maybeSingle(),
           getQueuedItems().catch(() => []),
         ]);
         const queuedWorkout = queued.some(item => item.table === 'workouts' && item.operation === 'insert' && item.payload?.id === finished.saveId);
@@ -98,7 +100,7 @@ export function WorkoutCompletionWatcher() {
         if (advanced.settings.enabled) {
           const payload = completionPayload(finished);
           const eventType = payload.review ? 'session_review_required' : 'workout_completed';
-          void enqueueCoachEvent(user.id, eventType, payload, `workout:${finished.saveId}`).catch(error => {
+          void enqueueCoachEvent(userId, eventType, payload, `workout:${finished.saveId}`).catch(error => {
             console.warn('[WorkoutCompletionWatcher] coach event unavailable', error);
           });
         }
@@ -114,7 +116,7 @@ export function WorkoutCompletionWatcher() {
     void check();
     const timer = window.setInterval(() => { void check(); }, 500);
     return () => window.clearInterval(timer);
-  }, [user, advanced.settings.enabled, location.pathname, navigate]);
+  }, [userId, advanced.settings.enabled, location.pathname, navigate]);
 
   return null;
 }

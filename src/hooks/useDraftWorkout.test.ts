@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { isResumableDraft, draftDateKey, recoveryConflict, DraftWorkout, useDraftWorkout } from './useDraftWorkout';
+import { isResumableDraft, draftDateKey, recoveryConflict, parseDraftDate, DraftWorkout, useDraftWorkout } from './useDraftWorkout';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: { id: 'recovery-test-account' }, loading: false },
@@ -111,5 +112,96 @@ describe('ongoing workout recovery', () => {
     expect(result.current.conflict).toBeNull();
     expect(result.current.draft?.exercises[0].sets).toHaveLength(2);
     unmount();
+  });
+
+  const key = 'fittrack_draft_workout_recovery-test-account';
+  function noSnapshot() {
+    const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(), limit: vi.fn() };
+    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.limit.mockReturnValue(query);
+    query.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.from.mockReturnValue(query);
+  }
+  const started = (over: Partial<DraftWorkout> = {}) => base({ saveId: 'workout-started-1', ...over });
+
+  it('shares one copy between components so a stale instance cannot overwrite progress', async () => {
+    noSnapshot();
+    const a = renderHook(() => useDraftWorkout());
+    const b = renderHook(() => useDraftWorkout());
+    await waitFor(() => expect(a.result.current.loaded && b.result.current.loaded).toBe(true));
+    act(() => a.result.current.saveDraft(started()));
+    const progressed = started({ exercises: [{ name: 'Bench', sets: [{ completed: true }, { completed: true }] } as any] });
+    act(() => a.result.current.saveDraft(progressed));
+    expect(b.result.current.draft?.exercises[0].sets).toHaveLength(2);
+    // Window events on a stale instance must not rewrite an older copy.
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(JSON.parse(localStorage.getItem(key)!).exercises[0].sets).toHaveLength(2);
+    a.unmount(); b.unmount();
+  });
+
+  it('does not resurrect a discarded workout and allows a new one to start afterwards', async () => {
+    noSnapshot();
+    const { result, unmount } = renderHook(() => useDraftWorkout());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    act(() => result.current.saveDraft(started()));
+    await act(async () => { await result.current.clearDraft(); });
+    expect(localStorage.getItem(key)).toBeNull();
+    // A late autosave for the discarded workout is ignored.
+    act(() => result.current.saveDraft(started()));
+    expect(localStorage.getItem(key)).toBeNull();
+    // A genuinely new workout is saved normally in the same session.
+    act(() => result.current.saveDraft(started({ saveId: 'workout-started-2' })));
+    expect(JSON.parse(localStorage.getItem(key)!).saveId).toBe('workout-started-2');
+    unmount();
+  });
+
+  it('keeps retrying the account close when a discard happens offline', async () => {
+    noSnapshot();
+    const { result, unmount } = renderHook(() => useDraftWorkout());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    act(() => result.current.saveDraft(started()));
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mocks.rpc.mockClear();
+    await act(async () => { await result.current.clearDraft(); });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem('fittrack_draft_pending_close_recovery-test-account')!)).toEqual(['workout-started-1']);
+    online.mockRestore();
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('close_workout_recovery', { p_save_id: 'workout-started-1' }));
+    unmount();
+  });
+
+  it('drops a leftover device copy of a workout that is already saved', async () => {
+    const id = '11111111-2222-3333-4444-555555555555';
+    localStorage.setItem(key, JSON.stringify(started({ saveId: id })));
+    const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(), limit: vi.fn() };
+    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.limit.mockReturnValue(query);
+    query.maybeSingle.mockResolvedValueOnce({ data: { id }, error: null }).mockResolvedValue({ data: null, error: null });
+    mocks.from.mockReturnValue(query);
+    const { result, unmount } = renderHook(() => useDraftWorkout());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.draft).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+    unmount();
+  });
+});
+
+describe('same-workout recovery', () => {
+  it('prefers the newer copy of one workout instead of interrupting the user', () => {
+    const older = base({ saveId: 'w', lastSavedAt: new Date(Date.now() - 60_000).toISOString() });
+    const newer = base({ saveId: 'w', exercises: [{ name: 'Bench', sets: [{ completed: true }, { completed: true }] } as any] });
+    expect(recoveryConflict(older, newer)).toBe(false);
+    expect(recoveryConflict(newer, older)).toBe(false);
+  });
+  it('still asks when the newer copy would lose logged sets', () => {
+    const richer = base({ saveId: 'w', lastSavedAt: new Date(Date.now() - 60_000).toISOString(), exercises: [{ name: 'Bench', sets: [{ completed: true }, { completed: true }] } as any] });
+    expect(recoveryConflict(richer, base({ saveId: 'w' }))).toBe(true);
+  });
+});
+
+describe('date-only draft dates', () => {
+  it('treats YYYY-MM-DD as a local calendar day, not UTC midnight', () => {
+    const parsed = parseDraftDate('2026-12-05');
+    expect([parsed.getFullYear(), parsed.getMonth(), parsed.getDate()]).toEqual([2026, 11, 5]);
+    expect(draftDateKey(base({ date: '2026-12-05' }))).toBe('2026-12-05');
   });
 });
