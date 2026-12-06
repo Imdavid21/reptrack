@@ -211,6 +211,12 @@ async function initialise(userId: string, gen: number) {
   const { data, error } = await supabase.from('workout_recovery_snapshots').select('save_id,snapshot,status').eq('user_id', userId).maybeSingle();
   if (stale()) return;
   if (error) { console.warn('[workout-recovery] account load failed', error.message); finish('device'); return; }
+  // Finished or discarded on another device or app (the installed PWA and the browser keep separate storage): the account says it is closed, so this device's copy must go too.
+  if (data?.status === 'closed' && current?.saveId && current.saveId === data.save_id) {
+    markClosed(userId, current.saveId);
+    current = null; writeLocal(userId, null);
+    setState({ draft: null });
+  }
   const remote = data?.status === 'active' ? data.snapshot as unknown as DraftWorkout : null;
   let cloud = remote && Array.isArray(remote.exercises) && fresh(remote) && remote.saveId === data?.save_id ? remote : null;
   if (cloud?.saveId && (isClosed(userId, cloud.saveId) || await alreadySaved(cloud.saveId))) {
@@ -303,7 +309,12 @@ async function clearDraftFor(userId: string) {
   if (saveId) { markClosed(userId, saveId); addPending(userId, saveId); }
   writeLocal(userId, null);
   setState({ draft: null, cloudDraft: null, conflict: null });
+  // The account copy may belong to a different save id than this device's (for example after a conflict); close it as well so it cannot return.
+  const cloudId = state.cloudDraft?.saveId;
+  const extra = cloudId && cloudId !== saveId ? cloudId : null;
+  if (extra) { markClosed(userId, extra); addPending(userId, extra); }
   if (saveId) await closeRemote(userId, saveId);
+  if (extra) await closeRemote(userId, extra);
 }
 
 function chooseDraftFor(userId: string, source: 'device' | 'account') {

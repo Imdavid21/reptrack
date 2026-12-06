@@ -205,3 +205,22 @@ describe('date-only draft dates', () => {
     expect(draftDateKey(base({ date: '2026-12-05' }))).toBe('2026-12-05');
   });
 });
+
+describe('closed elsewhere', () => {
+  it('drops a device copy that the account has already closed', async () => {
+    localStorage.clear(); vi.clearAllMocks();
+    mocks.auth.user = { id: 'recovery-test-account' };
+    mocks.rpc.mockResolvedValue({ error: null });
+    const local = base({ saveId: 'closed-elsewhere' });
+    localStorage.setItem('fittrack_draft_workout_recovery-test-account', JSON.stringify(local));
+    const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(), limit: vi.fn() };
+    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.limit.mockReturnValue(query);
+    query.maybeSingle.mockResolvedValue({ data: { save_id: 'closed-elsewhere', snapshot: local, status: 'closed' }, error: null });
+    mocks.from.mockReturnValue(query);
+    const { result, unmount } = renderHook(() => useDraftWorkout());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.draft).toBeNull();
+    expect(localStorage.getItem('fittrack_draft_workout_recovery-test-account')).toBeNull();
+    unmount();
+  });
+});

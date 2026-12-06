@@ -14,9 +14,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === 'development' && componentTagger(),
     VitePWA({
-      // The in-app PWAUpdatePrompt decides when it is safe to activate a new
-      // worker. In particular, it suppresses activation while a workout draft
-      // is resumable, so a deploy cannot replace the app mid-session.
+      // The in-app PWAUpdatePrompt decides when to activate a new worker.
       registerType: 'prompt',
       includeAssets: ['favicon.png'],
       workbox: {
