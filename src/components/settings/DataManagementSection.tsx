@@ -18,7 +18,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { MuiCard } from '@/components/ui/MuiCard';
-import { useDataExport, DataTable, TABLE_COLUMNS } from '@/hooks/useDataExport';
+import { useDataExport, progressPercent, DataTable, TABLE_COLUMNS } from '@/hooks/useDataExport';
 import { toast } from '@/lib/toast';
 
 interface DataManagementSectionProps {
@@ -55,6 +55,7 @@ export function DataManagementSection({ isExpanded, onToggle }: DataManagementSe
   const [importResult, setImportResult] = useState<{
     success: boolean;
     imported: Record<string, number>;
+    skipped?: Record<string, number>;
     errors: string[];
   } | null>(null);
 
@@ -109,7 +110,8 @@ export function DataManagementSection({ isExpanded, onToggle }: DataManagementSe
       
       if (result.success) {
         const totalImported = Object.values(result.imported).reduce((a, b) => a + b, 0);
-        toast.success(`Imported ${totalImported} records`);
+        const totalSkipped = Object.values(result.skipped).reduce((a, b) => a + b, 0);
+        toast.success(`Imported ${totalImported} records${totalSkipped ? `, ${totalSkipped} already existed` : ''}`);
       } else if (result.errors.length > 0) {
         toast.error(result.errors[0]);
       }
@@ -157,15 +159,24 @@ export function DataManagementSection({ isExpanded, onToggle }: DataManagementSe
           
           {/* Progress indicator */}
           {isLoading && (
-            <Box sx={{ mb: 1 }}>
-              <Typography variant="caption" color="text.secondary">
-                {isExporting ? 'Exporting' : 'Importing'} {progress.table}...
-              </Typography>
-              <LinearProgress 
-                variant="determinate" 
-                 value={progress.total ? (progress.current / progress.total) * 100 : 0} 
+            <Box sx={{ mb: 1 }} role="status" aria-live="polite">
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                <Typography variant="caption" color="text.secondary">
+                  {isExporting ? 'Exporting' : 'Importing'} {progress.table ? (TABLE_LABELS[progress.table as DataTable] ?? progress.table) : ''}…
+                </Typography>
+                <Typography variant="caption" fontWeight={700}>{progress.total ? `${progressPercent(progress)}%` : ''}</Typography>
+              </Box>
+              <LinearProgress
+                variant={progress.total ? 'determinate' : 'indeterminate'}
+                value={progressPercent(progress)}
                 sx={{ mt: 1, borderRadius: 1 }}
+                aria-label={`${isExporting ? 'Export' : 'Import'} progress`}
               />
+              {progress.total > 0 && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                  {progress.current.toLocaleString()} of {progress.total.toLocaleString()} {progress.unit}. Keep this tab open until it finishes.
+                </Typography>
+              )}
             </Box>
           )}
 

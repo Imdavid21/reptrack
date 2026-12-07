@@ -118,3 +118,19 @@ describe('full CSV row decoding', () => {
     expect(await importRecordId('u', 'w1')).toBe(await importRecordId('u', 'w1'));
   });
 });
+
+import { progressPercent } from './useDataExport';
+import { CSV_SCHEMA as SCHEMA_FOR_COVERAGE } from '@/lib/importers/csvSchema';
+
+describe('import progress and coverage', () => {
+  it('reports whole-number percentages and never exceeds 100', () => {
+    expect(progressPercent({ current: 0, total: 0 })).toBe(0);
+    expect(progressPercent({ current: 1, total: 3 })).toBe(33);
+    expect(progressPercent({ current: 5, total: 4 })).toBe(100);
+  });
+  it('exports settings, steps and assistant-planned workouts', () => {
+    expect(Object.keys(SCHEMA_FOR_COVERAGE.user_preferences)).toEqual(expect.arrayContaining(['auto_rest_timer', 'default_rest_seconds', 'timezone']));
+    expect(SCHEMA_FOR_COVERAGE.calorie_burns).toHaveProperty('steps');
+    expect(SCHEMA_FOR_COVERAGE).toHaveProperty('planned_workouts');
+  });
+});
