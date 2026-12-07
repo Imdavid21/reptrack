@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Key, Link2, Loader2, LogOut, Mail } from 'lucide-react';
+import { Check, Key, Loader2, LogOut, Mail } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
@@ -8,6 +8,7 @@ import { normalizeWaterGoalLiters } from '@/lib/bodyScore';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/lib/toast';
+import { PinSettings } from '@/components/settings/PinSettings';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAutoMaintenanceCalories } from '@/hooks/useAutoMaintenanceCalories';
@@ -16,16 +17,16 @@ import { deriveProteinTarget } from '@/lib/energyEngineV3';
 
 export default function SettingsAccount() {
   const navigate = useNavigate();
-  const { user, signOut, updateEmail, resetPassword } = useAuth();
+  const { user, signOut, changePassword } = useAuth();
   const { preferences, updatePreferences, isLoading } = useUserPreferences();
   const { recordGoalHistory } = useGoalHistory();
   const energy = useAutoMaintenanceCalories();
   const [saving, setSaving] = useState(false);
   const [saveState, setSaveState] = useState<{ kind: 'saved' | 'error'; message: string } | null>(null);
 
-  const [newEmail, setNewEmail] = useState('');
-  const [emailBusy, setEmailBusy] = useState(false);
-  const [resetBusy, setResetBusy] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState('');
   const [form, setForm] = useState({ name: '', age: '', date_of_birth: '', height_cm: '', gender: '', initial_weight_kg: '', nonexercise_lifestyle: 'mostly_seated', weight_goal: '', weight_goal_type: 'maintain', weekly_workout_goal: '5', sleep_goal: '8', daily_calorie_goal: '2000', daily_protein_goal: '165', daily_water_goal: '3' });
 
   useEffect(() => {
@@ -138,7 +139,6 @@ export default function SettingsAccount() {
   };
 
   const field = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
-  const identities = user?.identities || [];
   const weightGoalType = (preferences?.weight_goal_type as 'lose' | 'gain' | 'maintain' | undefined) ?? 'maintain';
   const weightGoalLabel = weightGoalType === 'lose' ? 'losing weight' : weightGoalType === 'gain' ? 'gaining weight' : 'maintaining';
   const proteinPerKg = weightGoalType === 'lose' ? 2.2 : weightGoalType === 'gain' ? 1.8 : 2;
@@ -180,9 +180,9 @@ export default function SettingsAccount() {
       {saveState && <p role="status" className={`mt-2 text-sm ${saveState.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{saveState.kind === 'error' ? `Not saved: ${saveState.message}` : saveState.message}</p>}
 
       <section className="mt-8"><div className="mb-3"><div className="type-eyebrow">Security</div><h2 className="type-section-title mt-1">Sign-in</h2></div><div className="divide-y divide-border border-y border-border">
-        <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4"/>Email</div><div className="type-caption mt-1">{user?.email || 'Unavailable'}</div><div className="mt-3 flex gap-2"><Input type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} placeholder="New email" className="h-11"/><button disabled={emailBusy || !newEmail.trim()} onClick={async () => { setEmailBusy(true); try { const { error } = await updateEmail(newEmail.trim()); if (error) throw error; toast.success('Email update requested'); setNewEmail(''); } catch (error) { toast.error(error instanceof Error ? error.message : 'Email update failed'); } finally { setEmailBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Update</button></div></div>
-        <div className="py-4 flex items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-sm font-semibold"><Key className="h-4 w-4"/>Password</div><div className="type-caption mt-1">Send a reset link to your current email.</div></div><button disabled={resetBusy || !user?.email} onClick={async () => { if (!user?.email) return; setResetBusy(true); try { const { error } = await resetPassword(user.email); if (error) throw error; toast.success('Password reset email sent'); } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not send reset email'); } finally { setResetBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Reset</button></div>
-        <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Link2 className="h-4 w-4"/>Sign-in methods</div><div className="mt-3 flex flex-wrap gap-2">{identities.length ? identities.map(identity => <span key={identity.id} className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium capitalize">{identity.provider}</span>) : <span className="type-caption">No identity details available.</span>}</div><p className="type-caption mt-2">Additional Google or Apple identities can be added through the normal sign-in flow.</p></div>
+        <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4"/>Email</div><div className="type-caption mt-1">{user?.email || 'Unavailable'}</div></div>
+        <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Key className="h-4 w-4"/>Password</div><div className="type-caption mt-1">Change it here. There is no email reset, so keep your PIN set as a backup way in.</div><div className="mt-3 flex gap-2"><Input type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} placeholder="New password (8+ characters)" className="h-11"/><button disabled={passwordBusy || newPassword.length < 8} onClick={async () => { setPasswordBusy(true); try { const { error } = await changePassword(newPassword); if (error) throw error; toast.success('Password updated'); setNewPassword(''); setPasswordMsg('Password updated.'); } catch (error) { const message = error instanceof Error ? error.message : 'Could not update password'; toast.error(message); setPasswordMsg(`Not updated: ${message}`); } finally { setPasswordBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Update</button></div>{passwordMsg && <p role="status" className="type-caption mt-2">{passwordMsg}</p>}</div>
+        <PinSettings />
       </div></section>
 
       <button onClick={signOutNow} className="mt-8 min-h-12 w-full rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-2"><LogOut className="h-4 w-4"/>Sign out</button>
