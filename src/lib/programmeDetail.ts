@@ -37,6 +37,7 @@ const BODYWEIGHT_MOVES: Record<string, string[]> = {
 const BODYWEIGHT_CAUTION = 0.85;
 const RECENT_DAYS = 120;
 const MAX_REPS_FOR_ESTIMATE = 12;
+const HIGH_REP_RANGE_MAX = 15;
 
 const canon = (name: string) => getCanonicalName(name).toLowerCase();
 
@@ -55,7 +56,7 @@ export function rirNumber(rir?: string): number {
   return Math.max(...numbers);
 }
 export function floorLoad(kg: number, name: string): number {
-  const step = /dumbbell/i.test(name) ? 1 : 2.5;
+  const step = /(dumbbell|lateral raise)/i.test(name) ? 1 : 2.5;
   return Math.max(0, Math.floor(kg / step) * step);
 }
 const dayDiff = (a: string, b: string) => Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 86_400_000;
@@ -92,6 +93,15 @@ export function baselineFor(exercise: PrescriptionExercise, history: HistorySet[
   }
   const weighted = rows.filter(row => row.weight > 0);
   if (!weighted.length) return { startKg: null, basis: 'none', last, note: 'Bodyweight only so far. Add reps first.' };
+  if (range.max > HIGH_REP_RANGE_MAX && last) {
+    // Isolation work in high-rep ranges: repeat the heaviest load from the latest session that reached the bottom of the range.
+    const qualifying = weighted.filter(row => row.date === last.date && row.reps >= range.min);
+    const pool = qualifying.length ? qualifying : weighted.filter(row => row.date === last.date);
+    if (pool.length) {
+      const startKg = Math.max(...pool.map(row => row.weight));
+      return { startKg, basis: 'history', last, note: `Repeat last session's load and aim for ${range.max} reps before adding weight.${staleNote}` };
+    }
+  }
   const preferred = weighted.filter(row => row.reps <= MAX_REPS_FOR_ESTIMATE);
   const best = Math.max(...(preferred.length ? preferred : weighted).map(row => epley(row.weight, Math.min(row.reps, MAX_REPS_FOR_ESTIMATE))));
   const startKg = floorLoad(loadForReps(best, range.max, rir), exercise.name);
@@ -127,7 +137,7 @@ export function weeklySets(): Record<string, number> {
 /** A realistic 12-week target during a deficit: roughly +10% on the starting load, at least one step. */
 export function milestoneTarget(startKg: number | null, name: string): number | null {
   if (startKg == null) return null;
-  const step = /dumbbell/i.test(name) ? 1 : 2.5;
+  const step = /(dumbbell|lateral raise)/i.test(name) ? 1 : 2.5;
   return Math.max(startKg + step, Math.round((startKg * 1.1) / step) * step);
 }
 

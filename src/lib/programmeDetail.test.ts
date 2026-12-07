@@ -64,3 +64,21 @@ describe('programme detail', () => {
     expect(milestoneTarget(0, 'Weighted Dips')).toBe(2.5);
   });
 });
+
+describe('programme data quality', () => {
+  it('has no Other bucket in weekly sets', () => {
+    expect(Object.keys(weeklySets())).not.toContain('Other');
+  });
+  it('repeats the latest heavy-enough load for high-rep isolation work', () => {
+    const ex = { name: 'Lateral Raises', phase: 'specialization', sets: 2, reps: '15-25', rir: '1-2' } as never;
+    const history: HistorySet[] = [
+      { name: 'Lateral Raises', date: '2026-11-20', weight: 8, reps: 20 },
+      { name: 'Lateral Raises', date: '2026-12-01', weight: 7, reps: 18 },
+      { name: 'Lateral Raises', date: '2026-12-01', weight: 4, reps: 8 },
+    ];
+    expect(baselineFor(ex, history, 70, '2026-12-07').startKg).toBe(7);
+  });
+  it('uses a 1 kg step for lateral raises', () => {
+    expect(floorLoad(7.4, 'Lateral Raises')).toBe(7);
+  });
+});
