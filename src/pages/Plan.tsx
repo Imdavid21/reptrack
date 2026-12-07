@@ -62,7 +62,7 @@ export default function Plan() {
           </ul> : <div className="rounded-[20px] border border-border bg-card p-4 type-caption">No saved foods fit what is left yet.</div>}
         </section>}
 
-        {suggestions.status === 'over' && suggestions.activities.length > 0 && <section aria-labelledby="move-heading">
+        {suggestions.activities.length > 0 && <section aria-labelledby="move-heading">
           <h2 id="move-heading" className="type-section-title mb-3">Move (optional)</h2>
           <ul className="divide-y divide-border rounded-[20px] border border-border bg-card">
             {suggestions.activities.map(activity => <li key={activity.kind} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -70,7 +70,7 @@ export default function Plan() {
               <div className="text-sm tabular-nums text-muted-foreground">≈ {activity.kcal} kcal</div>
             </li>)}
           </ul>
-          <p className="type-caption mt-2">Estimates only. Log the real activity from Today and the totals update.</p>
+          <p className="type-caption mt-2">{suggestions.activityNote}</p>
         </section>}
       </>}
     </div>

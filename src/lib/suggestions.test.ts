@@ -33,6 +33,13 @@ describe('suggestions', () => {
     expect(result.note).toMatch(/optional/i);
     expect(result.note).not.toMatch(/earn/i);
   });
+  it('offers a light optional activity even when there is plenty left to eat', () => {
+    const result = buildSuggestions({ ...base, foodIntake: 0, proteinEaten: 0 });
+    expect(result.status).toBe('eat');
+    expect(result.activities.length).toBeGreaterThan(0);
+    expect(result.activities.every(a => a.minutes <= 60 && a.kcal > 0)).toBe(true);
+    expect(result.activityNote).toMatch(/optional/i);
+  });
   it('never targets below the floor', () => {
     const result = buildSuggestions({ ...base, calorieTarget: 600, foodIntake: 0 });
     expect(result.kcalLeft).toBe(1000);

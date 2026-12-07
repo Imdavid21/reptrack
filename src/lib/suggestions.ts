@@ -3,6 +3,8 @@ import { metForPace, netActivityKcal, GENERIC_PACE_MIN_PER_KM } from './energyEn
 export const MIN_DAILY_KCAL = 1000;
 export const ON_TRACK_BAND_KCAL = 100;
 export const MAX_ACTIVITY_MINUTES = 60;
+/** Size of the optional activity ideas shown when you are not over target. */
+export const DEFAULT_ACTIVITY_KCAL = 150;
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -34,6 +36,8 @@ export interface PlanSuggestions {
   kcalOver: number;
   foods: FoodOption[];
   activities: ActivitySuggestion[];
+  /** Caption for the activity section; differs when you are over target. */
+  activityNote: string;
   headline: string;
   note: string;
 }
@@ -88,30 +92,34 @@ export function activityOptions(kcalNeeded: number, weightKg: number, paces: Sug
 }
 
 export function buildSuggestions(input: SuggestionInput): PlanSuggestions {
-  const empty = { foods: [], activities: [], kcalLeft: 0, proteinLeft: 0, kcalOver: 0 };
+  const empty = { foods: [], activities: [], activityNote: '', kcalLeft: 0, proteinLeft: 0, kcalOver: 0 };
   if (!input.hasProfileInputs || !(input.calorieTarget > 0)) {
     return { status: 'unavailable', ...empty, headline: 'Finish your profile for ideas', note: 'Add height, sex and age in Settings so targets and suggestions are based on you.' };
   }
   const target = Math.max(MIN_DAILY_KCAL, input.calorieTarget);
   const kcalLeft = Math.round(target - input.foodIntake);
   const proteinLeft = Math.max(0, Math.round(input.proteinTarget - input.proteinEaten));
+  // Early in the day the budget is large, so movement is offered in every state, sized as a light session.
+  const moveOptions = activityOptions(DEFAULT_ACTIVITY_KCAL, input.weightKg, input.paces);
+  const lightNote = 'Optional: a light session adds to today\'s burn. Estimates only. Log the real activity from Today and the totals update.';
   const lowConfidence = input.confidence === 'low' ? ' Estimates are rough while the app learns from your logs, so treat these as guides.' : '';
 
   if (Math.abs(kcalLeft) <= ON_TRACK_BAND_KCAL && proteinLeft <= 15) {
-    return { status: 'on_track', ...empty, kcalLeft, proteinLeft, headline: "You're right on target", note: `Nothing more needed today.${lowConfidence}` };
+    return { status: 'on_track', ...empty, activities: moveOptions, activityNote: lightNote, kcalLeft, proteinLeft, headline: "You're right on target", note: `Nothing more needed today.${lowConfidence}` };
   }
   if (kcalLeft < -ON_TRACK_BAND_KCAL) {
     const over = -kcalLeft;
     return {
       status: 'over', ...empty, kcalLeft, proteinLeft, kcalOver: over,
       activities: activityOptions(over, input.weightKg, input.paces),
+      activityNote: 'Estimates only. Log the real activity from Today and the totals update.',
       headline: `${over} kcal over today`,
       note: `One day barely moves your trend. Movement is optional, and tomorrow starts fresh.${lowConfidence}`,
     };
   }
   const foods = rankFoods(input.foods, Math.max(kcalLeft, 0), proteinLeft);
   return {
-    status: 'eat', ...empty, kcalLeft, proteinLeft, foods,
+    status: 'eat', ...empty, activities: moveOptions, activityNote: lightNote, kcalLeft, proteinLeft, foods,
     headline: `${Math.max(kcalLeft, 0)} kcal${proteinLeft ? ` and ${proteinLeft} g protein` : ''} left`,
     note: foods.length ? `Picked from foods you already log.${lowConfidence}` : `Log a few more meals and ideas from your own history will appear here.${lowConfidence}`,
   };
