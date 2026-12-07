@@ -7,10 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/lib/toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, Loader2, Mail, User, Sun, Moon } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Mail, User, Sun, Moon, KeyRound } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 
-type AuthStep = 'email' | 'password' | 'forgot' | 'reset';
+type AuthStep = 'email' | 'password' | 'forgot' | 'reset' | 'pin';
 type AccountStatus = 'unknown' | 'existing' | 'new';
 type AuthMethod = 'google' | 'apple' | 'email';
 
@@ -50,6 +50,8 @@ export default function Auth() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
   const [lastMethod, setLastMethod] = useState<AuthMethod | null>(null);
@@ -213,10 +215,41 @@ export default function Auth() {
     }
   };
 
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    if (!/^\d{6}$/.test(pin)) { setPinError('Enter your 6-digit PIN.'); return; }
+    setLoading(true);
+    setPinError('');
+    try {
+      const { data, error } = await supabase.functions.invoke('pin-login', { body: { email: email.trim(), pin } });
+      const tokenHash = (data as { token_hash?: string } | null)?.token_hash;
+      if (error || !tokenHash) {
+        let message = 'Invalid email or PIN. After several wrong attempts PIN sign-in is temporarily locked.';
+        const context = (error as { context?: Response } | null)?.context;
+        if (context && typeof context.json === 'function') {
+          try { message = (await context.json())?.error || message; } catch { /* keep generic message */ }
+        }
+        setPinError(message);
+        setPin('');
+        return;
+      }
+      const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+      if (verifyError) { setPinError('Could not start a session. Try your password instead.'); setPin(''); return; }
+      localStorage.setItem(LAST_AUTH_KEY, 'email');
+    } catch {
+      setPinError('Could not reach the server. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const goBackToEmail = () => {
     setStep('email');
     setAccountStatus('unknown');
     setPassword('');
+    setPin('');
+    setPinError('');
   };
 
   const strength = getPasswordStrength(password);
@@ -267,6 +300,7 @@ export default function Auth() {
           </Link>
           <p className="type-caption">
             {step === 'email' && 'Enter your email to get started'}
+            {step === 'pin' && 'Sign in with your 6-digit PIN'}
             {step === 'password' && accountStatus === 'new' && 'Create a password'}
             {step === 'password' && accountStatus !== 'new' && 'Welcome back'}
             {step === 'forgot' && 'Reset your password'}
@@ -381,8 +415,79 @@ export default function Auth() {
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   {loading ? 'Checking...' : 'Continue with Email'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => { setPinError(''); setStep('pin'); }}
+                  className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-2"
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  Sign in with PIN
+                </button>
               </form>
             </motion.div>
+          )}
+
+          {/* PIN sign-in */}
+          {step === 'pin' && (
+            <motion.form
+              key="pin"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+              onSubmit={handlePinSubmit}
+              className="space-y-4"
+            >
+              <div>
+                <Label htmlFor="pin-email" className="type-caption">Email</Label>
+                <div className="relative mt-1.5">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="pin-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="username"
+                    required
+                    className="h-14 rounded-2xl border-2 border-border bg-background pl-11 pr-4 text-sm focus:border-foreground transition-colors"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="pin-code" className="type-caption">6-digit PIN</Label>
+                <Input
+                  id="pin-code"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="••••••"
+                  autoFocus={!!email}
+                  required
+                  className="mt-1.5 h-14 rounded-2xl border-2 border-border bg-background px-4 text-center text-lg tracking-[0.5em] focus:border-foreground transition-colors"
+                />
+              </div>
+              {pinError && <p role="alert" className="text-sm text-destructive">{pinError}</p>}
+              <button
+                type="submit"
+                disabled={loading || pin.length !== 6 || !email}
+                className="w-full h-14 rounded-2xl bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading ? 'Signing in...' : 'Sign in'}
+              </button>
+              <button
+                type="button"
+                onClick={goBackToEmail}
+                className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Use password or Google instead
+              </button>
+            </motion.form>
           )}
 
           {/* Step 2: Password */}

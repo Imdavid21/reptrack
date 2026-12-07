@@ -8,6 +8,7 @@ import { normalizeWaterGoalLiters } from '@/lib/bodyScore';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/lib/toast';
+import { PinSettings } from '@/components/settings/PinSettings';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAutoMaintenanceCalories } from '@/hooks/useAutoMaintenanceCalories';
@@ -182,6 +183,7 @@ export default function SettingsAccount() {
       <section className="mt-8"><div className="mb-3"><div className="type-eyebrow">Security</div><h2 className="type-section-title mt-1">Sign-in</h2></div><div className="divide-y divide-border border-y border-border">
         <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4"/>Email</div><div className="type-caption mt-1">{user?.email || 'Unavailable'}</div><div className="mt-3 flex gap-2"><Input type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} placeholder="New email" className="h-11"/><button disabled={emailBusy || !newEmail.trim()} onClick={async () => { setEmailBusy(true); try { const { error } = await updateEmail(newEmail.trim()); if (error) throw error; toast.success('Email update requested'); setNewEmail(''); } catch (error) { toast.error(error instanceof Error ? error.message : 'Email update failed'); } finally { setEmailBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Update</button></div></div>
         <div className="py-4 flex items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-sm font-semibold"><Key className="h-4 w-4"/>Password</div><div className="type-caption mt-1">Send a reset link to your current email.</div></div><button disabled={resetBusy || !user?.email} onClick={async () => { if (!user?.email) return; setResetBusy(true); try { const { error } = await resetPassword(user.email); if (error) throw error; toast.success('Password reset email sent'); } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not send reset email'); } finally { setResetBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Reset</button></div>
+        <PinSettings />
         <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Link2 className="h-4 w-4"/>Sign-in methods</div><div className="mt-3 flex flex-wrap gap-2">{identities.length ? identities.map(identity => <span key={identity.id} className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium capitalize">{identity.provider}</span>) : <span className="type-caption">No identity details available.</span>}</div><p className="type-caption mt-2">Additional Google or Apple identities can be added through the normal sign-in flow.</p></div>
       </div></section>
 
