@@ -1,9 +1,10 @@
 import { BottomNavigation, BottomNavigationAction, Paper, Box } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Dumbbell, Database, History } from 'lucide-react';
+import { Home, Compass, Dumbbell, Database, History } from 'lucide-react';
 
 const NAV_ITEMS = [
   { path: '/app', icon: Home, label: 'Today' },
+  { path: '/app/plan', icon: Compass, label: 'Plan' },
   { path: '/app/train', icon: Dumbbell, label: 'Train' },
   { path: '/app/dataroom', icon: Database, label: 'Dataroom' },
   { path: '/app/dataroom/history', icon: History, label: 'History' },
@@ -11,19 +12,20 @@ const NAV_ITEMS = [
 
 function activeNavIndex(pathname: string) {
   if (pathname === '/app' || pathname === '/app/') return 0;
-  if (pathname.startsWith('/app/train') || pathname.startsWith('/app/log')) return 1;
+  if (pathname.startsWith('/app/plan')) return 1;
+  if (pathname.startsWith('/app/train') || pathname.startsWith('/app/log')) return 2;
   if (
     pathname === '/app/dataroom/history' ||
     pathname.startsWith('/app/dataroom/history/') ||
     pathname === '/app/dataroom/timeline' ||
     pathname.startsWith('/app/history') ||
     pathname === '/app/progress/history'
-  ) return 3;
+  ) return 4;
   if (
     pathname.startsWith('/app/dataroom') ||
     pathname.startsWith('/app/progress') ||
     pathname.startsWith('/app/insights')
-  ) return 2;
+  ) return 3;
   return 0;
 }
 

@@ -21,6 +21,7 @@ export default function SettingsAccount() {
   const { recordGoalHistory } = useGoalHistory();
   const energy = useAutoMaintenanceCalories();
   const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<{ kind: 'saved' | 'error'; message: string } | null>(null);
 
   const [newEmail, setNewEmail] = useState('');
   const [emailBusy, setEmailBusy] = useState(false);
@@ -79,8 +80,9 @@ export default function SettingsAccount() {
 
   const save = async () => {
     const validationError = validate();
-    if (validationError) { toast.error(validationError); return; }
+    if (validationError) { toast.error(validationError); setSaveState({ kind: 'error', message: validationError }); return; }
     setSaving(true);
+    setSaveState(null);
     try {
       const previousWater = normalizeWaterGoalLiters(preferences?.daily_water_goal);
       const tracked: Array<{ key: GoalKey; next: number; previous: number | null | undefined }> = [
@@ -108,9 +110,13 @@ export default function SettingsAccount() {
         }
       }
       toast.success('Settings saved');
+      setSaveState({ kind: 'saved', message: historyFailed ? 'Saved. One goal-history entry could not be recorded.' : 'Saved' });
       if (historyFailed) toast.info('Saved current settings, but one historical goal entry could not be recorded.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save settings');
+      const message = error instanceof Error ? error.message : (error as { message?: string } | null)?.message || 'Could not save settings';
+      console.error('[SettingsAccount] save failed', error);
+      toast.error(message);
+      setSaveState({ kind: 'error', message });
     } finally {
       setSaving(false);
     }
@@ -171,6 +177,7 @@ export default function SettingsAccount() {
       </div></section>
 
       <button onClick={save} disabled={saving || isLoading} className="w-full min-h-14 rounded-2xl bg-foreground text-background font-semibold flex items-center justify-center gap-2 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check className="h-4 w-4"/>}Save account & goals</button>
+      {saveState && <p role="status" className={`mt-2 text-sm ${saveState.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{saveState.kind === 'error' ? `Not saved: ${saveState.message}` : saveState.message}</p>}
 
       <section className="mt-8"><div className="mb-3"><div className="type-eyebrow">Security</div><h2 className="type-section-title mt-1">Sign-in</h2></div><div className="divide-y divide-border border-y border-border">
         <div className="py-4"><div className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4"/>Email</div><div className="type-caption mt-1">{user?.email || 'Unavailable'}</div><div className="mt-3 flex gap-2"><Input type="email" value={newEmail} onChange={event => setNewEmail(event.target.value)} placeholder="New email" className="h-11"/><button disabled={emailBusy || !newEmail.trim()} onClick={async () => { setEmailBusy(true); try { const { error } = await updateEmail(newEmail.trim()); if (error) throw error; toast.success('Email update requested'); setNewEmail(''); } catch (error) { toast.error(error instanceof Error ? error.message : 'Email update failed'); } finally { setEmailBusy(false); } }} className="min-h-11 rounded-xl bg-muted px-4 text-xs font-semibold disabled:opacity-50">Update</button></div></div>
