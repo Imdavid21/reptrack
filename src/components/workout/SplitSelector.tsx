@@ -10,6 +10,7 @@ const SPLIT_OPTIONS: { id: TrainingSplit; label: string; days: number; desc: str
   { id: 'upper_lower4', label: 'Upper / Lower', days: 4, desc: '2 upper, 2 lower days' },
   { id: 'ppl5', label: 'Hybrid PPL', days: 5, desc: 'Push/Pull/Legs + variety' },
   { id: 'ppl6', label: 'PPL × 2', days: 6, desc: 'Push/Pull/Legs twice weekly' },
+  { id: 'boxer5', label: "Boxer's Upper-Bias", days: 5, desc: 'Upper-body priority, athletic legs, boxing day' },
 ];
 
 function getSplitLabel(split: TrainingSplit): string {

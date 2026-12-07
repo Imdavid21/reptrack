@@ -38,6 +38,13 @@ const SPLIT_OPTIONS: {
             icon: Dumbbell,
         },
         {
+            id: 'boxer5',
+            name: "Boxer's Upper-Bias",
+            days: 5,
+            description: 'Push, Pull, Legs & Core, Upper Volume, Shoulders/Arms/Core. Lean, powerful look.',
+            icon: Dumbbell,
+        },
+        {
             id: 'ppl6',
             name: 'PPL x2',
             days: 6,

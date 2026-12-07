@@ -1,6 +1,7 @@
 import { WorkoutDay } from './workoutPresets';
+import { PPL_PROGRAM, type BoxerKey } from './adaptivePpl';
 
-export type TrainingSplit = 'ppl6' | 'upper_lower4' | 'full_body3' | 'ppl5' | 'custom';
+export type TrainingSplit = 'ppl6' | 'upper_lower4' | 'full_body3' | 'ppl5' | 'boxer5' | 'custom';
 
 export interface SplitTemplate {
   id: TrainingSplit;
@@ -8,6 +9,27 @@ export interface SplitTemplate {
   description: string;
   daysPerWeek: number;
   days: Record<string, WorkoutDay>;
+}
+
+const BOXER_SESSIONS: BoxerKey[] = ['boxer_push', 'boxer_pull', 'boxer_legs', 'boxer_upper', 'boxer_arms'];
+const NON_WORKING_PHASES = new Set(['mobility', 'activation', 'warmup', 'cooldown']);
+/** The boxer split is derived from the adaptive programme so the two can never drift apart. */
+function boxerDays(): Record<string, WorkoutDay> {
+  return Object.fromEntries(BOXER_SESSIONS.map((key, index) => {
+    const session = PPL_PROGRAM[key];
+    return [`Day ${index + 1}`, {
+      name: session.name,
+      focus: session.objective,
+      bias: index === 3 || index === 4 ? 'volume' : 'heavy',
+      exercises: session.exercises.filter(item => !NON_WORKING_PHASES.has(item.phase)).map(item => ({
+        name: item.name,
+        category: item.phase === 'primary' ? 'primary' : 'accessory',
+        targetWeight: '',
+        targetReps: `${item.sets}x${item.reps}`,
+        progression: item.progression || 'Add reps',
+      })),
+    } as WorkoutDay];
+  }));
 }
 
 export const SPLIT_TEMPLATES: Record<TrainingSplit, SplitTemplate> = {
@@ -113,6 +135,14 @@ export const SPLIT_TEMPLATES: Record<TrainingSplit, SplitTemplate> = {
     },
   },
   
+  boxer5: {
+    id: 'boxer5',
+    name: "Boxer's Upper-Bias (5-day)",
+    description: 'Push, Pull, Legs & Core, Upper Volume, Shoulders/Arms/Core. Upper-body priority for a lean, powerful boxer look; boxing and skipping fill the sixth slot.',
+    daysPerWeek: 5,
+    days: boxerDays(),
+  },
+
   ppl5: {
     id: 'ppl5',
     name: 'Push/Pull/Legs (5-day)',

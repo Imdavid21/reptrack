@@ -4,7 +4,7 @@ import { useAuth } from './useAuth';
 import { subDays } from 'date-fns';
 import { localDateKey } from '@/lib/dateKey';
 
-export type TrainingSplit = 'ppl6' | 'upper_lower4' | 'full_body3' | 'ppl5' | 'custom';
+export type TrainingSplit = 'ppl6' | 'upper_lower4' | 'full_body3' | 'ppl5' | 'boxer5' | 'custom';
 export type TrainingFocus = 'volume' | 'strength' | 'mix';
 
 export interface UserPreferences {

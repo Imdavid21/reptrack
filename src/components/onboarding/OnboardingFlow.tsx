@@ -87,6 +87,7 @@ const SPLIT_LABELS: Record<TrainingSplit, string> = {
   upper_lower4: 'Upper/Lower (4-day)',
   ppl5: 'Push/Pull/Legs (5-day)',
   ppl6: 'Push/Pull/Legs (6-day)',
+  boxer5: "Boxer's Upper-Bias (5-day)",
   custom: 'Custom',
 };
 

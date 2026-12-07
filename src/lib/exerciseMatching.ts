@@ -264,6 +264,7 @@ export const EXERCISE_ALIASES: Record<string, string> = {
   'hanging leg raise': 'Hanging Leg Raise',
   'wrist extension': 'Wrist Extension',
   'cable crunch': 'Cable Crunch',
+  'side planks': 'Side Plank',
   'hack squat': 'Hack Squat',
   'hip abduction': 'Hip Abduction',
   'chest-biased dips': 'Chest-Biased Dips',

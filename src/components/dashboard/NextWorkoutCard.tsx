@@ -28,7 +28,7 @@ export function NextWorkoutCard() {
   const { saveDraft, resumable, conflict } = useDraftWorkout();
   const { getLastUsed } = useLastUsedWeights();
   const advanced = useAdvancedMode();
-  const [key, setKey] = useState<SessionKey>('push_a');
+  const [key, setKey] = useState<SessionKey>(PPL_SEQUENCE[0]);
 
   useEffect(() => {
     if (!user) return;
