@@ -5,7 +5,6 @@ import { Ruler, SlidersHorizontal } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { ResumeSessionCard } from '@/components/dashboard/ResumeSessionCard';
 import { TodaySnapshot } from '@/components/dashboard/TodaySnapshot';
-import { PlanEntryLink } from '@/components/plan/PlanEntryLink';
 import { WeeklyAdaptiveCheckin } from '@/components/dashboard/WeeklyAdaptiveCheckin';
 import { LogDateProvider } from '@/contexts/LogDateContext';
 import { DashboardDateBar } from '@/components/dashboard/DashboardDateBar';
@@ -17,7 +16,6 @@ export default function Dashboard() {
     <h1 className="sr-only">Dashboard</h1>
     <ResumeSessionCard />
     <TodaySnapshot />
-    <PlanEntryLink />
     <WeeklyAdaptiveCheckin open={checkOpen} onOpenChange={setCheckOpen} />
   </Box></LogDateProvider></MainLayout>;
 }
