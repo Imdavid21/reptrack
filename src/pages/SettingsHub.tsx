@@ -44,6 +44,7 @@ export default function SettingsHub() {
       <div className="type-eyebrow px-1 mb-2">Account</div>
       <section className="rounded-[20px] border border-border bg-card overflow-hidden divide-y divide-border mb-5">
         <Row icon={User} title="Account & profile" detail={preferences?.name || 'Body details and sign-in'} onClick={() => navigate('/app/settings/account')} />
+        <Row icon={Dumbbell} title="Your programme" detail="Split, starting loads, milestones" onClick={() => navigate('/app/programme')} />
         <Row icon={Target} title="Goals" detail={preferences?.weight_goal ? `${preferences.weight_goal_type || 'Goal'} · ${preferences.weight_goal} kg` : 'Weight, training, sleep, nutrition'} onClick={() => navigate('/app/settings/account#goals')} />
       </section>
 

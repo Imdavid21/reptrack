@@ -38,7 +38,7 @@ export default function Plan() {
 
   return <MainLayout>
     <div className="space-y-6 pb-8">
-      <header><h1 className="type-page-title">Plan</h1><p className="type-caption mt-1">Ideas for the rest of today, based on your own logs.</p></header>
+      <header><h1 className="type-page-title">Plan</h1><p className="type-caption mt-1">Ideas for the rest of today, based on your own logs.</p><Link to="/app/programme" className="mt-2 inline-block text-sm font-semibold underline">View your full programme</Link></header>
       {isLoading || !suggestions ? <div className="h-24 animate-pulse rounded-[20px] bg-muted" role="status" aria-label="Loading ideas" /> : <>
         <section className="rounded-[20px] border border-border bg-card p-4">
           <div className="text-lg font-semibold tabular-nums">{suggestions.headline}</div>

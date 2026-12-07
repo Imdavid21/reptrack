@@ -170,7 +170,7 @@ export const PPL_PROGRAM:Record<SessionKey,SessionTemplate>={
  ]},
  boxer_legs:{key:'boxer_legs',name:'Legs & Core',objective:'Strong, athletic legs without bodybuilding mass, plus trunk rotation',duration:65,exercises:[
   ...legPrep,
-  e('Front Squat','primary',3,'5-8',{rir:'2',rest:180,focus:'athletic quads, upright torso',progression:'Reps before weight',substitutions:['Hack Squat','Leg Press','Goblet Squat']}),
+  e('Leg Press','primary',3,'8-12',{rir:'2',rest:150,focus:'athletic quads without bulk',progression:'Reps before weight',substitutions:['Front Squat','Hack Squat','Goblet Squat']}),
   e('Romanian Deadlift','primary',3,'6-10',{rir:'2',rest:180,focus:'hamstrings and glutes',progression:'Reps before weight',substitutions:['Dumbbell Romanian Deadlift','Back Extension']}),
   e('Bulgarian Split Squat','compound',2,'8-12/side',{rir:'2',rest:120,focus:'single-leg stability',unilateral:true,substitutions:['Walking Lunge','Split Squat']}),
   e('Seated Leg Curl','accessory',2,'10-15',{rir:'1-2',focus:'hamstrings',substitutions:['Lying Leg Curl']}),

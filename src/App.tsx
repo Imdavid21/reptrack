@@ -22,6 +22,7 @@ import AppIndex from "./pages/AppIndex";
 
 const loadAdaptiveWorkout = () => import("./pages/AdaptiveWorkout");
 const loadPlan = () => import("./pages/Plan");
+const loadProgramme = () => import("./pages/Programme");
 const loadDataroom = () => import("./pages/Dataroom");
 const loadDataroomBody = () => import("./pages/DataroomBody");
 const loadDataroomTraining = () => import("./pages/DataroomTraining");
@@ -52,6 +53,7 @@ const loadExternalWorkoutImport = () => import("./pages/ExternalWorkoutImport");
 
 const AdaptiveWorkout = lazy(loadAdaptiveWorkout);
 const Plan = lazy(loadPlan);
+const Programme = lazy(loadProgramme);
 const Dataroom = lazy(loadDataroom);
 const DataroomBody = lazy(loadDataroomBody);
 const DataroomTraining = lazy(loadDataroomTraining);
@@ -192,6 +194,7 @@ function AppRoutes() {
 
         <Route path="/app" element={secure(<AppIndex />)} />
         <Route path="/app/plan" element={secure(<Plan />)} />
+        <Route path="/app/programme" element={secure(<Programme />)} />
         <Route path="/app/train" element={secure(<AdaptiveWorkout />)} />
         <Route path="/app/train/current" element={secure(<AdaptiveWorkout />)} />
 
