@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable/index';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/lib/toast';
@@ -76,8 +75,9 @@ export default function Auth() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      const { error } = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
       });
       if (error) throw error;
       saveLastMethod('google');
@@ -345,15 +345,16 @@ export default function Auth() {
                 )}
               </div>
 
-              {/* Apple Sign In */}
-              <div className="relative">
+              {/* Apple Sign In (needs Apple developer setup in Supabase; opt in with VITE_ENABLE_APPLE_SIGNIN=true) */}
+              {import.meta.env.VITE_ENABLE_APPLE_SIGNIN === 'true' && <div className="relative">
                 <button
                   type="button"
                   onClick={async () => {
                     setAppleLoading(true);
                     try {
-                      const { error } = await lovable.auth.signInWithOAuth("apple", {
-                        redirect_uri: window.location.origin,
+                      const { error } = await supabase.auth.signInWithOAuth({
+                        provider: 'apple',
+                        options: { redirectTo: window.location.origin },
                       });
                       if (error) throw error;
                       saveLastMethod('apple');
@@ -378,7 +379,7 @@ export default function Auth() {
                 {lastMethod === 'apple' && (
                   <div className="flex justify-center mt-1"><LastUsedBadge /></div>
                 )}
-              </div>
+              </div>}
 
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />
