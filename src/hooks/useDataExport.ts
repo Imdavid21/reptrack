@@ -344,7 +344,8 @@ export function useDataExport() {
         };
         const writeOne = async (item: Prepared) => {
           const result = SINGLETONS.has(table)
-            ? await (supabase.from(table) as any).upsert(Object.fromEntries(Object.entries(item.row).filter(([key]) => key !== 'id')), { onConflict: 'user_id' })
+            // Omit nulls so column defaults apply to new rows and existing values are not wiped (e.g. an empty block_name).
+            ? await (supabase.from(table) as any).upsert(Object.fromEntries(Object.entries(item.row).filter(([key, value]) => key !== 'id' && value !== null)), { onConflict: 'user_id' })
             : await (supabase.from(table) as any).insert(item.row);
           // 23505 = already present (re-import); count it as skipped rather than an error.
           if (result.error && result.error.code !== '23505') throw result.error;
