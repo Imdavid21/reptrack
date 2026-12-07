@@ -173,19 +173,21 @@ export const PPL_PROGRAM:Record<SessionKey,SessionTemplate>={
   e('Leg Press','primary',3,'8-12',{rir:'2',rest:150,focus:'athletic quads without bulk',progression:'Reps before weight',substitutions:['Front Squat','Hack Squat','Goblet Squat']}),
   e('Romanian Deadlift','primary',3,'6-10',{rir:'2',rest:180,focus:'hamstrings and glutes',progression:'Reps before weight',substitutions:['Dumbbell Romanian Deadlift','Back Extension']}),
   e('Bulgarian Split Squat','compound',2,'8-12/side',{rir:'2',rest:120,focus:'quads/glutes, single-leg stability',unilateral:true,substitutions:['Walking Lunge','Split Squat']}),
-  e('Seated Leg Curl','accessory',2,'10-15',{rir:'1-2',focus:'hamstrings',substitutions:['Lying Leg Curl']}),
+  e('Seated Leg Curl','accessory',1,'10-15',{rir:'1-2',focus:'hamstrings',substitutions:['Lying Leg Curl']}),
   e('Standing Calf Raise','accessory',3,'10-15',{rir:'1-2',focus:'calves for footwork',substitutions:['Seated Calf Raise','Leg Press Calf Raise']}),
   e('Hanging Leg Raise','core',3,'10-20',{rir:'1-2',progression:'Add reps with controlled lowering'}),
   e('Side Plank','core',2,'30-45 sec/side',{timed:true,unilateral:true,focus:'obliques'}),
   ...cool(['Couch Stretch','90/90 Hold','Calf Stretch'])
  ]},
- boxer_upper:{key:'boxer_upper',name:'Upper Volume',objective:'Chest and back thickness at higher reps to support the heavy days',duration:70,exercises:[
+ boxer_upper:{key:'boxer_upper',name:'Upper Volume',objective:'Chest and back thickness at higher reps to support the heavy days, plus quads and calves',duration:75,exercises:[
   ...upperPrep,
   e('Dumbbell Bench Press','primary',3,'8-12',{rir:'1-2',rest:150,focus:'chest',progression:'Reps before weight',substitutions:['Machine Chest Press','Smith Machine Bench Press']}),
   e('Neutral Grip Pulldown','primary',3,'8-12',{rir:'1-2',rest:150,focus:'lat width',progression:'Reps before weight',substitutions:['Lat Pulldown','Assisted Pull-ups']}),
   e('T-Bar Row','compound',2,'8-12',{rir:'1-2',rest:150,focus:'back thickness',substitutions:['Chest Supported Row','Lever Seated Row Machine']}),
   e('High-to-Low Cable Fly','specialization',2,'12-20',{rir:'1-2',focus:'lower and mid chest',substitutions:['Pec Deck','Cable Flyes']}),
   e('Straight-Arm Pulldown','accessory',2,'12-15',{rir:'1-2',focus:'lats',substitutions:['Band Straight-Arm Pulldown']}),
+  e('Leg Extension','accessory',4,'12-18',{rir:'1-2',focus:'quads',substitutions:['Cyclist Squat','Heel Elevated Goblet Squat']}),
+  e('Standing Calf Raise','accessory',3,'10-15',{rir:'1-2',focus:'calves for footwork',substitutions:['Seated Calf Raise','Leg Press Calf Raise']}),
   ...cool(['Pec Stretch','Lat Stretch'])
  ]},
  boxer_arms:{key:'boxer_arms',name:'Shoulders, Arms & Core',objective:'Delts, arms, forearms, traps and obliques for the boxer look',duration:60,exercises:[
