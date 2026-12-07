@@ -28,13 +28,7 @@ export function useAuth() {
   }, []);
 
   const signUp = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: window.location.origin,
-      },
-    });
+    const { data, error } = await supabase.auth.signUp({ email, password });
     return { data, error };
   };
 
@@ -51,51 +45,9 @@ export function useAuth() {
     return { error };
   };
 
-  const resetPassword = async (email: string) => {
-    // Use Supabase's built-in method which triggers the password reset flow.
-    // The custom Resend fallback was removed to prevent anonymous email-spam abuse
-    // via the send-auth-email edge function.
-    const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-
+  const changePassword = async (password: string) => {
+    const { data, error } = await supabase.auth.updateUser({ password });
     return { data, error };
-  };
-
-  const updateEmail = async (newEmail: string) => {
-    // Directly update the email without confirmation
-    const { data, error } = await supabase.auth.updateUser({
-      email: newEmail,
-    });
-    
-    return { data, error };
-  };
-
-  const linkOAuthProvider = async (provider: 'google' | 'apple') => {
-    const { data, error } = await supabase.auth.linkIdentity({
-      provider,
-      options: {
-        redirectTo: window.location.origin + '/app/settings',
-      },
-    });
-    if (error) {
-      return { error };
-    }
-    return { error: null };
-  };
-
-  const unlinkOAuthProvider = async (identityId: string) => {
-    const identity = user?.identities?.find(i => i.id === identityId);
-    if (!identity) return { error: new Error('Identity not found') };
-    
-    // Prevent unlinking if it's the only identity (no password set)
-    const hasEmailIdentity = user?.identities?.some(i => i.provider === 'email');
-    if (!hasEmailIdentity && (user?.identities?.length ?? 0) <= 1) {
-      return { error: new Error('Cannot unlink your only sign-in method') };
-    }
-
-    const { error } = await supabase.auth.unlinkIdentity(identity);
-    return { error };
   };
 
   return {
@@ -105,9 +57,6 @@ export function useAuth() {
     signUp,
     signIn,
     signOut,
-    resetPassword,
-    updateEmail,
-    linkOAuthProvider,
-    unlinkOAuthProvider,
+    changePassword,
   };
 }
