@@ -80,8 +80,8 @@ export function useUserPreferences() {
         const { count: workoutCount, error: countError } = await supabase.from('workouts').select('*', { count: 'exact', head: true }).eq('user_id', user.id);
         if (countError) throw countError;
 
-        if (workoutCount && workoutCount > 0) {
-          const inferredSplit = await inferTrainingSplit(user.id);
+        {
+          const inferredSplit = workoutCount && workoutCount > 0 ? await inferTrainingSplit(user.id) : 'boxer5';
           const { data: newPrefs, error: insertError } = await supabase.from('user_preferences').upsert({
             user_id: user.id,
             onboarding_completed: true,
@@ -131,22 +131,13 @@ export function useUserPreferences() {
     },
   });
 
-  const completeOnboarding = async (prefs: Partial<UserPreferences>) => {
-    const finalPrefs = { ...prefs, onboarding_completed: true };
-    return query.data ? updatePreferences.mutateAsync(finalPrefs) : createPreferences.mutateAsync(finalPrefs);
-  };
-
-  const needsOnboarding = !query.isLoading && !query.error && query.data !== undefined && (query.data === null || query.data.onboarding_completed === false);
-
   return {
     preferences: query.data,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error,
     refetch: query.refetch,
-    needsOnboarding,
     createPreferences,
     updatePreferences,
-    completeOnboarding,
   };
 }

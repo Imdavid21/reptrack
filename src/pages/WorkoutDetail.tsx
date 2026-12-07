@@ -21,12 +21,6 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { readCompletionSnapshot } from '@/components/workout/WorkoutCompletionWatcher';
-import { rateWorkout, type RatingSet } from '@/lib/workoutRating';
-import { SessionRatingCard } from '@/components/workout/SessionRatingCard';
-import { useUserPreferences } from '@/hooks/useUserPreferences';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { matchWorkoutExercises } from '@/lib/workoutComparison';
 import { getCanonicalName } from '@/lib/exerciseMatching';
@@ -167,41 +161,7 @@ export default function WorkoutDetail() {
     };
   }, [workout, previousDetails.workout, exerciseMatches]);
 
-  const { preferences } = useUserPreferences();
-  const { user } = useAuth();
-  const workoutDate = workout?.date || null;
-  const { data: sleepHours } = useQuery({
-    queryKey: ['workout-detail-sleep', user?.id, workoutDate],
-    enabled: Boolean(user?.id && workoutDate),
-    queryFn: async () => {
-      if (!user?.id || !workoutDate) return null;
-      const { data } = await supabase.from('daily_metrics').select('sleep_hours').eq('user_id', user.id).eq('date', workoutDate).maybeSingle();
-      const hours = data?.sleep_hours as number | null | undefined;
-      return hours && hours > 0 ? hours : null;
-    },
-  });
 
-  const rating = useMemo(() => {
-    if (!workout) return null;
-    const toRatingSets = (sets: DetailSet[] | undefined): RatingSet[] => (sets || []).map(set => ({
-      name: baseName(set.name),
-      category: set.category,
-      weight: Number.parseFloat(set.actual_weight || '0') || 0,
-      reps: Number.parseFloat(set.actual_reps || '0') || 0,
-      completed: set.completed,
-    }));
-    const sets = toRatingSets(workout.exercises as DetailSet[]);
-    if (!sets.some(set => set.completed)) return null;
-    return rateWorkout({
-      dayName: workout.day_name,
-      durationMinutes: Math.round(Number((workout as typeof workout & { workout_duration_minutes?: number }).workout_duration_minutes || 0)) || null,
-      sets,
-      previousSets: toRatingSets(previousDetails.workout?.exercises as DetailSet[] | undefined),
-      plannedSets: (workout.exercises as DetailSet[]).length || null,
-      sleepHours: sleepHours ?? null,
-      inDeficit: Boolean(preferences?.deficit_mode_enabled),
-    });
-  }, [workout, previousDetails.workout, sleepHours, preferences?.deficit_mode_enabled]);
 
 
 
@@ -322,7 +282,6 @@ export default function WorkoutDetail() {
             <div><div className="type-caption">Progression wins</div><div className="text-2xl font-semibold tabular-nums">{comparison?.wins ?? 0}</div></div>
             <div><div className="type-caption">Volume</div><div className="text-2xl font-semibold tabular-nums">{comparison?.currentVolume ? comparison.currentVolume.toLocaleString() : '—'}</div></div>
           </div>
-          {rating && <div className="mt-5"><SessionRatingCard rating={rating} /></div>}
           <div className="mt-6 grid grid-cols-2 gap-3"><Button size="lg" onClick={() => navigate('/app', { replace: true })} className="min-w-0">Done</Button><Button size="lg" variant="outline" onClick={() => document.getElementById('workout-review')?.scrollIntoView({ behavior: 'smooth' })} className="min-w-0 whitespace-normal">Review workout</Button></div>
         </section>
       ) : (
@@ -331,7 +290,6 @@ export default function WorkoutDetail() {
             <div><h1 className="type-page-title">{workout.day_name}</h1><p className="type-supporting mt-1">{format(parseDateKey(workout.date), 'EEEE, MMM d')}{duration ? ` · ${duration} min` : ''}{(workout as typeof workout & { estimated_net_kcal?: number | null }).estimated_net_kcal != null ? ` · ~${Math.round(Number((workout as typeof workout & { estimated_net_kcal?: number | null }).estimated_net_kcal))} kcal` : ''}</p></div>
             <button onClick={() => setIsEditMode(value => !value)} className={cn('min-h-11 px-3 rounded-xl text-sm font-semibold flex items-center gap-2', isEditMode ? 'bg-foreground text-background' : 'border border-border text-muted-foreground')}><Edit2 className="h-4 w-4"/>{isEditMode ? 'Done' : 'Edit'}</button>
           </header>
-          {rating && <div className="mb-5"><SessionRatingCard rating={rating} /></div>}
         </>
       )}
 

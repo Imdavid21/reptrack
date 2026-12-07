@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
-import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import Dashboard from './Dashboard';
 import { PWAPrompt } from '@/components/pwa/PWAPrompt';
@@ -18,8 +17,7 @@ function PreferencesError({ retry, busy }: { retry: () => void; busy: boolean })
 export default function AppIndex() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const { needsOnboarding, isLoading: prefsLoading, isFetching: prefsFetching, error: prefsError, refetch: refetchPreferences } = useUserPreferences();
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const { isLoading: prefsLoading, isFetching: prefsFetching, error: prefsError, refetch: refetchPreferences } = useUserPreferences();
 
   useEffect(() => {
     if (!authLoading && !user) navigate('/signin', { replace: true });
@@ -29,9 +27,6 @@ export default function AppIndex() {
   if (user && prefsLoading) return <DashboardSkeleton />;
   if (!user) return <AuthLoader />;
   if (prefsError) return <PreferencesError busy={prefsFetching} retry={() => { void refetchPreferences(); }} />;
-
-  const shouldShowOnboarding = needsOnboarding && !onboardingDismissed && !prefsLoading;
-  if (shouldShowOnboarding) return <OnboardingFlow onComplete={() => setOnboardingDismissed(true)} />;
 
   return <><Dashboard /><PWAPrompt /></>;
 }
