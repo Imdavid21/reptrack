@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
+import { sessionExerciseType } from '@/lib/exerciseLibrary';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Play } from 'lucide-react';
@@ -20,7 +21,7 @@ const storedSession = (userId: string): SessionKey | null => {
   return PPL_SEQUENCE.includes(value as SessionKey) ? value as SessionKey : null;
 };
 const rememberSession = (userId: string, value: SessionKey) => window.localStorage.setItem(`reptrack-next-session:${userId}`, value);
-const exerciseType = (name: string): WorkoutExercise['exerciseType'] => /pull-?ups?|dips?|hanging|ab wheel|reverse crunch/i.test(name) ? 'bodyweight' : 'weighted';
+const exerciseType = (name: string): WorkoutExercise['exerciseType'] => sessionExerciseType(name);
 
 export function NextWorkoutCard() {
   const navigate = useNavigate();

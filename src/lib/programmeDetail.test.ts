@@ -82,3 +82,22 @@ describe('programme data quality', () => {
     expect(floorLoad(7.4, 'Lateral Raises')).toBe(7);
   });
 });
+
+import { sessionExerciseType } from './exerciseLibrary';
+describe('logger input type for programmed exercises', () => {
+  it('gives added-load moves a +kg field', () => {
+    expect(sessionExerciseType('Weighted Pull-ups')).toBe('weighted_bw');
+    expect(sessionExerciseType('Weighted Dips')).toBe('weighted_bw');
+  });
+  it('keeps plain bodyweight and assisted moves correct', () => {
+    expect(sessionExerciseType('Pull-ups')).toBe('bodyweight');
+    expect(sessionExerciseType('Dips')).toBe('bodyweight');
+    expect(sessionExerciseType('Hanging Leg Raise')).toBe('bodyweight');
+    expect(sessionExerciseType('Assisted Pull-ups')).toBe('weighted');
+    expect(sessionExerciseType('Machine Dip')).toBe('weighted');
+  });
+  it('leaves loaded lifts weighted', () => {
+    expect(sessionExerciseType('Barbell Row')).toBe('weighted');
+    expect(sessionExerciseType('Leg Press')).toBe('weighted');
+  });
+});

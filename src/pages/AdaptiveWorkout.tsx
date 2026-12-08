@@ -1,4 +1,5 @@
 import { usePlannedWorkouts } from '@/components/dashboard/PlannedWorkoutsCard';
+import { sessionExerciseType } from '@/lib/exerciseLibrary';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -22,7 +23,7 @@ import { toast } from '@/lib/toast';
 type Stage = 'prepare' | 'warmup' | 'edit' | 'train' | 'finish';
 const workingPhases = ['primary', 'compound', 'specialization', 'accessory', 'core'];
 const prepPhases = ['mobility', 'activation', 'warmup'];
-const exerciseType = (name: string): WorkoutExercise['exerciseType'] => /pull-?ups?|dips?|hanging|ab wheel|reverse crunch/i.test(name) ? 'bodyweight' : 'weighted';
+const exerciseType = (name: string): WorkoutExercise['exerciseType'] => sessionExerciseType(name);
 // A gap longer than this between the last autosave and a resume is treated as time away, not training.
 const RESUME_GAP_SECONDS = 45 * 60;
 // A started session with nothing logged is restored only if it was touched this recently.

@@ -284,3 +284,17 @@ export function getExerciseType(exerciseName: string, defaultWeight?: string, de
   // Infer from weight/reps
   return inferExerciseType(defaultWeight || '', defaultReps);
 }
+
+const BODYWEIGHT_NAME = /pull-?ups?|chin-?ups?|dips?\b|hanging|ab wheel|reverse crunch|push-?ups?/i;
+
+/**
+ * Logger input type for an exercise in a programmed session. Added-load moves
+ * ("Weighted Pull-ups", "Weighted Dips") must expose a +kg field; assisted
+ * moves log the assistance as a plain weight; plain bodyweight moves log reps only.
+ */
+export function sessionExerciseType(name: string): ExerciseType {
+  if (/^\s*weighted\b/i.test(name)) return 'weighted_bw';
+  if (/assisted|machine|band/i.test(name)) return 'weighted';
+  if (BODYWEIGHT_NAME.test(name)) return 'bodyweight';
+  return getExerciseType(name);
+}

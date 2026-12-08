@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState } from 'react';
+import { sessionExerciseType } from '@/lib/exerciseLibrary';
 import { Check, Minus, Play, Plus } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { useAdvancedMode } from '@/hooks/useAdvancedMode';
@@ -19,7 +20,7 @@ import { toast } from '@/lib/toast';
 
 const WORKING_PHASES = ['primary','compound','specialization','accessory','core'];
 const storedSession = (userId: string): SessionKey | null => { const value = window.localStorage.getItem(`reptrack-next-session:${userId}`); return PPL_SEQUENCE.includes(value as SessionKey) ? value as SessionKey : null; };
-const exerciseType = (name: string): WorkoutExercise['exerciseType'] => /pull-?ups?|dips?|hanging|ab wheel|reverse crunch/i.test(name) ? 'bodyweight' : 'weighted';
+const exerciseType = (name: string): WorkoutExercise['exerciseType'] => sessionExerciseType(name);
 
 export default function AdvancedSessionStart() {
   const navigate = useNavigate();
