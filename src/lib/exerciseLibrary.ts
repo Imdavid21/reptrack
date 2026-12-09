@@ -247,6 +247,9 @@ export const exerciseLibrary: Record<string, ExerciseOption[]> = {
   ],
 };
 
+/** Holds and isometrics are logged in seconds, whatever spelling the name has ("Dead Hangs", "Plank (reps are seconds)"). */
+export const TIMED_NAME = /\bplanks?\b|dead hangs?|bar hangs?|wall sits?|\bl-?sits?\b|hollow (?:body )?holds?|\bholds?\b|stretch|isometric/i;
+
 /** Infer exercise type from weight/reps strings when exerciseType is not set */
 export function inferExerciseType(defaultWeight: string, defaultReps?: string): ExerciseType {
   // Timed: reps field ends with 's' explicitly (e.g. "3x45s", "60s")
@@ -281,6 +284,7 @@ export function getExerciseType(exerciseName: string, defaultWeight?: string, de
     const found = category.find(ex => ex.name === exerciseName || ex.name === canonicalName);
     if (found?.exerciseType) return found.exerciseType;
   }
+  if (TIMED_NAME.test(exerciseName)) return 'timed';
   // Infer from weight/reps
   return inferExerciseType(defaultWeight || '', defaultReps);
 }
@@ -295,6 +299,7 @@ const BODYWEIGHT_NAME = /pull-?ups?|chin-?ups?|dips?\b|hanging|ab wheel|reverse 
 export function sessionExerciseType(name: string): ExerciseType {
   if (/^\s*weighted\b/i.test(name)) return 'weighted_bw';
   if (/assisted|machine|band/i.test(name)) return 'weighted';
+  if (TIMED_NAME.test(name)) return 'timed';
   if (BODYWEIGHT_NAME.test(name)) return 'bodyweight';
   return getExerciseType(name);
 }

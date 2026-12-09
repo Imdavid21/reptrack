@@ -101,3 +101,18 @@ describe('logger input type for programmed exercises', () => {
     expect(sessionExerciseType('Leg Press')).toBe('weighted');
   });
 });
+
+import { getExerciseType } from './exerciseLibrary';
+describe('holds are logged in seconds', () => {
+  it('treats planks, hangs and sits as timed, including spelling variants', () => {
+    for (const name of ['Plank', 'Side Plank', 'Plank (reps are seconds)', 'Dead Hangs', 'Dead Hang', 'Wall Sit', 'L-Sit', 'Hollow Body Hold']) {
+      expect(getExerciseType(name)).toBe('timed');
+      expect(sessionExerciseType(name)).toBe('timed');
+    }
+  });
+  it('does not turn rep-based lifts into timed ones', () => {
+    for (const name of ['Hanging Leg Raise', 'Hanging Knee Raises', 'Pull-ups', 'Weighted Pull-ups', 'Barbell Row', 'Farmer Carries']) {
+      expect(getExerciseType(name)).not.toBe('timed');
+    }
+  });
+});
