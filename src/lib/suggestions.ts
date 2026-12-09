@@ -52,6 +52,10 @@ export interface SuggestionInput {
   confidence: 'low' | 'medium' | 'high';
   foods: FoodOption[];
   paces?: Partial<Record<'walking' | 'running' | 'cycling', { minPerKm: number; personal: boolean }>>;
+  /** Today's logged exercise burn. When set with deficitTarget, calorieTarget already includes it. */
+  activityKcal?: number;
+  /** Daily deficit the user wants to match or beat (kcal, positive). */
+  deficitTarget?: number;
 }
 
 export function mealSlotForHour(hour: number): MealSlot {
@@ -102,10 +106,11 @@ export function buildSuggestions(input: SuggestionInput): PlanSuggestions {
   // Early in the day the budget is large, so movement is offered in every state, sized as a light session.
   const moveOptions = activityOptions(DEFAULT_ACTIVITY_KCAL, input.weightKg, input.paces);
   const lightNote = 'Optional: a light session adds to today\'s burn. Estimates only. Log the real activity from Today and the totals update.';
+  const basis = input.deficitTarget && input.deficitTarget > 0 ? ` Counts ${Math.round(input.activityKcal ?? 0)} kcal of exercise toward your ${Math.round(input.deficitTarget)} kcal deficit target.` : '';
   const lowConfidence = input.confidence === 'low' ? ' Estimates are rough while the app learns from your logs, so treat these as guides.' : '';
 
   if (Math.abs(kcalLeft) <= ON_TRACK_BAND_KCAL && proteinLeft <= 15) {
-    return { status: 'on_track', ...empty, activities: moveOptions, activityNote: lightNote, kcalLeft, proteinLeft, headline: "You're right on target", note: `Nothing more needed today.${lowConfidence}` };
+    return { status: 'on_track', ...empty, activities: moveOptions, activityNote: lightNote, kcalLeft, proteinLeft, headline: "You're right on target", note: `Nothing more needed today.${basis}${lowConfidence}` };
   }
   if (kcalLeft < -ON_TRACK_BAND_KCAL) {
     const over = -kcalLeft;
@@ -114,13 +119,13 @@ export function buildSuggestions(input: SuggestionInput): PlanSuggestions {
       activities: activityOptions(over, input.weightKg, input.paces),
       activityNote: 'Estimates only. Log the real activity from Today and the totals update.',
       headline: `${over} kcal over today`,
-      note: `One day barely moves your trend. Movement is optional, and tomorrow starts fresh.${lowConfidence}`,
+      note: `One day barely moves your trend. Movement is optional, and tomorrow starts fresh.${basis}${lowConfidence}`,
     };
   }
   const foods = rankFoods(input.foods, Math.max(kcalLeft, 0), proteinLeft);
   return {
     status: 'eat', ...empty, activities: moveOptions, activityNote: lightNote, kcalLeft, proteinLeft, foods,
     headline: `${Math.max(kcalLeft, 0)} kcal${proteinLeft ? ` and ${proteinLeft} g protein` : ''} left`,
-    note: foods.length ? `Picked from foods you already log.${lowConfidence}` : `Log a few more meals and ideas from your own history will appear here.${lowConfidence}`,
+    note: foods.length ? `Picked from foods you already log.${basis}${lowConfidence}` : `Log a few more meals and ideas from your own history will appear here.${basis}${lowConfidence}`,
   };
 }

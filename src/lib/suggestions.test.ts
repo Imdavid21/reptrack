@@ -59,3 +59,12 @@ describe('suggestions', () => {
     expect([8, 12, 18, 22].map(mealSlotForHour)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
   });
 });
+
+describe('exercise-aware budget', () => {
+  it('explains that exercise counts toward the deficit target', () => {
+    const result = buildSuggestions({ ...base, calorieTarget: 1884, foodIntake: 1351, proteinEaten: 140, activityKcal: 933, deficitTarget: 1000 });
+    expect(result.kcalLeft).toBe(533);
+    expect(result.note).toMatch(/933 kcal of exercise/);
+    expect(result.note).toMatch(/1000 kcal deficit/);
+  });
+});
