@@ -8,7 +8,6 @@ import { useMeals } from '@/hooks/useMeals';
 import { normalizeWaterGoalLiters } from '@/lib/bodyScore';
 import { localDateKey } from '@/lib/dateKey';
 import { useLogDate } from '@/contexts/LogDateContext';
-import { PlanEntryLink } from '@/components/plan/PlanEntryLink';
 import { CalorieTrackerCompact } from '@/components/health/CalorieTrackerCompact';
 import { ActivityLogger } from '@/components/health/ActivityLogger';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -75,7 +74,6 @@ export function TodaySnapshot() {
       <button onClick={() => setSheet('sleep')} className="w-full px-4 py-3 hover:bg-muted/30 transition-colors text-left"><div className="flex items-center justify-between"><span className="text-sm">Sleep</span><span className="text-sm font-semibold tabular-nums">{todayMetric?.sleep_hours ? `${Math.floor(todayMetric.sleep_hours)} h ${Math.round((todayMetric.sleep_hours % 1) * 60)} m` : 'Add'} <span className="text-muted-foreground" aria-hidden>›</span></span></div>{todayMetric?.sleep_hours != null && <><GoalBar value={todayMetric.sleep_hours} goal={sleepGoal}/><div className="mt-1 text-xs text-muted-foreground tabular-nums">{todayMetric.sleep_hours.toFixed(1)} / {sleepGoal} h goal</div></>}</button>
       <div className="px-4 py-3"><div className="flex items-center gap-2"><span className="text-sm flex-1">Water</span><span className="text-sm font-semibold tabular-nums mr-1">{totalToday.toFixed(2)} L</span><button aria-label="Add 250 millilitres of water" disabled={isAdding} onClick={() => logWater(.25)} className="h-10 px-3 rounded-full bg-muted text-xs font-bold disabled:opacity-50">+250</button><button aria-label="Add 500 millilitres of water" disabled={isAdding} onClick={() => logWater(.5)} className="h-10 px-3 rounded-full bg-foreground text-background text-xs font-bold disabled:opacity-50">+500</button></div><GoalBar value={totalToday} goal={waterGoal}/><div className="mt-1 text-xs text-muted-foreground tabular-nums">{totalToday.toFixed(2)} / {waterGoal.toFixed(2)} L goal</div><button onClick={() => setWaterExpanded(open => !open)} className="mt-2 text-xs text-muted-foreground hover:text-foreground">{waterExpanded ? 'Hide water entries' : `Show ${waterLogs.length} water entries`}</button>{waterExpanded && <div className="mt-2 space-y-1.5">{waterLogs.length ? waterLogs.map(log => <div key={log.id} className="flex items-center justify-between text-sm"><span className="text-muted-foreground tabular-nums">{logTime(log.timestamp)}</span><span className="font-medium tabular-nums">{Number(log.amount).toFixed(2)} L</span></div>) : <p className="text-xs text-muted-foreground">No water logged yet.</p>}</div>}</div>
     </section>}
-    <PlanEntryLink />
     <section id="nutrition" className="relative mt-3"><div className={mealsLoading ? 'invisible pointer-events-none' : ''}><CalorieTrackerCompact /></div>{mealsLoading && <div className="absolute inset-0"><NutritionSkeleton /></div>}</section>
     <div className="mt-3 rounded-[20px] border border-border bg-card overflow-hidden"><ActivityLogger compact /></div>
 
