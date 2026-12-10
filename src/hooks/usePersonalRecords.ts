@@ -150,6 +150,8 @@ export function usePersonalRecords() {
       return Object.values(prMap).sort((a, b) => b.maxWeight - a.maxWeight);
     },
     enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+    retry: 3,
   });
 
   const updateRecordMutation = useMutation({

@@ -56,6 +56,8 @@ interface SetBySetCardProps {
   isFirstExercise: boolean;
   isLastExercise: boolean;
   personalRecord?: PersonalRecord;
+  /** False while PR history is loading or failed; suppresses false "new PR" badges. */
+  recordsReady?: boolean;
   familyRecord?: FamilyRecord;
   lastUsed?: LastUsedData;
   workoutBias?: 'heavy' | 'volume';
@@ -102,6 +104,7 @@ export function SetBySetCard({
   isFirstExercise,
   isLastExercise,
   personalRecord,
+  recordsReady = true,
   familyRecord,
   lastUsed,
   workoutBias,
@@ -350,7 +353,7 @@ export function SetBySetCard({
       ? Math.max(0, ...exercise.sets.filter(set => set.completed).map(set => Number(set.actualReps) || 0))
       : bestWeight;
   const historicalPrReps = personalRecord ? Number.parseInt(personalRecord.reps) || 0 : 0;
-  const isNewPR = currentBest > 0 && (!personalRecord || (isTimed || isBodyweight
+  const isNewPR = recordsReady && currentBest > 0 && (!personalRecord || (isTimed || isBodyweight
     ? currentBest > personalRecord.maxWeight
     : bestWeight > personalRecord.maxWeight || (bestWeight === personalRecord.maxWeight && bestRepsAtWeight > historicalPrReps)));
 
