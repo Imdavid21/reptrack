@@ -77,12 +77,12 @@ function runningMet(speedKmh: number): number {
 // without a hard published bracket boundary to source it from.
 const CYCLING_MET_CURVE: [speedKmh: number, met: number][] = [
   [8.0, 3.0],   // very slow / barely pedaling - estimated, not a Compendium bracket
-  [16.1, 4.0],  // <10 mph, leisure
-  [19.3, 6.8],  // 10-11.9 mph, light effort
-  [22.5, 8.0],  // 12-13.9 mph, moderate effort
-  [25.7, 10.0], // 14-15.9 mph, vigorous effort
-  [30.6, 12.0], // 16-19 mph, fast/vigorous
-  [32.2, 15.8], // 20+ mph, racing
+  [12.0, 4.0],  // <10 mph, leisure (band midpoint)
+  [17.7, 6.8],  // 10-11.9 mph, light effort (band midpoint)
+  [20.9, 8.0],  // 12-13.9 mph, moderate effort (band midpoint)
+  [24.1, 10.0], // 14-15.9 mph, vigorous effort (band midpoint)
+  [28.2, 12.0], // 16-19 mph, fast/vigorous (band midpoint)
+  [35.0, 13.5], // 20+ mph: capped below the 15.8 racing figure, which assumes race effort and no wind
 ];
 
 function cyclingMet(speedKmh: number): number {

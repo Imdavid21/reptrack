@@ -246,7 +246,9 @@ export function metForPace(kind: 'walking' | 'running' | 'cycling', paceMinutesP
   const speedKmh = clamp(60 / Math.max(0.1, paceMinutesPerKm), kind === 'cycling' ? 4 : kind === 'running' ? 3 : 1, kind === 'cycling' ? 55 : kind === 'running' ? 28 : 9);
   if (kind === 'walking') return (0.1 * speedKmh * 1000 / 60 + 3.5) / 3.5;
   if (kind === 'running') return (0.2 * speedKmh * 1000 / 60 + 3.5) / 3.5;
-  const curve: [number, number][] = [[8,3],[16.1,4],[19.3,6.8],[22.5,8],[25.7,10],[30.6,12],[32.2,15.8]];
+  // Compendium bands anchored at their midpoints and interpolated, so burn changes smoothly with speed
+  // (no step at 20 mph). Capped at 13.5 MET: the 15.8 racing band assumes race effort, no wind and a fast bike.
+  const curve: [number, number][] = [[8,3],[12,4],[17.7,6.8],[20.9,8],[24.1,10],[28.2,12],[35,13.5]];
   if (speedKmh <= curve[0][0]) return curve[0][1];
   for (let i = 1; i < curve.length; i++) {
     if (speedKmh <= curve[i][0]) {

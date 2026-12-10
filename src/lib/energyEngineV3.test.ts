@@ -233,3 +233,21 @@ describe('calibration weight-change rate', () => {
     expect(result.observedTdee).toBeLessThan(2420);
   });
 });
+
+describe('cycling MET is smooth across speed', () => {
+  it('does not jump when a ride crosses 20 mph', () => {
+    const at = (minutes: number) => estimateActivity({ kind: 'cycling', date: '2026-01-10', weight: 70, distanceKm: 30, durationMinutes: minutes });
+    const slow = at(60), fast = at(55);
+    expect(Math.abs(fast.netKcal - slow.netKcal) / slow.netKcal).toBeLessThan(0.08);
+    expect(fast.met).toBeLessThanOrEqual(13.5);
+  });
+  it('rises monotonically with speed and never exceeds the cap', () => {
+    let last = 0;
+    for (let speed = 6; speed <= 45; speed += 1.5) {
+      const met = metForPace('cycling', 60 / speed);
+      expect(met).toBeGreaterThanOrEqual(last);
+      expect(met).toBeLessThanOrEqual(13.5);
+      last = met;
+    }
+  });
+});
