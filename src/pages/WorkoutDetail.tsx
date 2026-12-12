@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { Check, ChevronRight, Edit2, Loader2, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -121,7 +123,35 @@ export default function WorkoutDetail() {
     candidates.sort((a, b) => new Date(b.completed_at || b.created_at).getTime() - new Date(a.completed_at || a.created_at).getTime());
     return candidates[0]?.id || null;
   }, [workout, workouts]);
-  const previousDetails = useWorkoutDetails(previousId);
+
+  // Programme sessions are renamed over time, so a same-name match often does
+  // not exist. Fall back to the recent earlier workout sharing the most lifts.
+  const needsFallback = !!workout && !previousId;
+  const fallbackQuery = useQuery({
+    queryKey: ['previous-by-overlap', workout?.id],
+    enabled: needsFallback,
+    queryFn: async () => {
+      if (!workout) return null;
+      const currentTime = new Date((workout as typeof workout & { completed_at?: string }).completed_at || workout.created_at).getTime();
+      const recent = workouts
+        .filter(c => c.id !== workout.id && c.completed_at && !(c as typeof c & { is_skipped?: boolean }).is_skipped && new Date(c.completed_at).getTime() < currentTime)
+        .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime())
+        .slice(0, 15);
+      if (!recent.length) return null;
+      const { data } = await supabase.from('exercises').select('workout_id, name').in('workout_id', recent.map(r => r.id));
+      const names = (list: { name: string }[]) => new Set(list.map(x => getCanonicalName(stripSetSuffix(x.name)).toLowerCase()));
+      const mine = names(workout.exercises as DetailSet[]);
+      let best: { id: string; score: number } | null = null;
+      for (const r of recent) {
+        const theirs = names((data || []).filter(d => d.workout_id === r.id));
+        let score = 0;
+        mine.forEach(n => { if (theirs.has(n)) score += 1; });
+        if (score >= 2 && (!best || score > best.score)) best = { id: r.id, score };
+      }
+      return best?.id ?? null;
+    },
+  });
+  const previousDetails = useWorkoutDetails(previousId || fallbackQuery.data || null);
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
