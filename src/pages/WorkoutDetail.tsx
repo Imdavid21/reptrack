@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchAllRows } from '@/lib/supabasePaging';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { Check, ChevronRight, Edit2, Loader2, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -136,19 +137,19 @@ export default function WorkoutDetail() {
       const recent = workouts
         .filter(c => c.id !== workout.id && c.completed_at && !(c as typeof c & { is_skipped?: boolean }).is_skipped && new Date(c.completed_at).getTime() < currentTime)
         .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime())
-        .slice(0, 15);
       if (!recent.length) return null;
-      const { data } = await supabase.from('exercises').select('workout_id, name').in('workout_id', recent.map(r => r.id));
+      const ids = recent.map(r => r.id);
+      const data = await fetchAllRows<{ workout_id: string; name: string }>((from, to) => supabase.from('exercises').select('workout_id, name').in('workout_id', ids).order('id').range(from, to));
       const names = (list: { name: string }[]) => new Set(list.map(x => getCanonicalName(stripSetSuffix(x.name)).toLowerCase()));
       const mine = names(workout.exercises as DetailSet[]);
       let best: { id: string; score: number } | null = null;
       for (const r of recent) {
-        const theirs = names((data || []).filter(d => d.workout_id === r.id));
+        const theirs = names(data.filter(d => d.workout_id === r.id));
         let score = 0;
         mine.forEach(n => { if (theirs.has(n)) score += 1; });
         const sameName = r.day_name.toLowerCase() === workout.day_name.toLowerCase();
-        if (score < (sameName ? 1 : 2)) continue;
-        const ranked = score + (sameName ? 0.5 : 0);
+        if (score < 1) continue;
+        const ranked = score + (sameName ? 0.5 : 0) // most recent wins ties (list is newest-first);
         if (!best || ranked > best.score) best = { id: r.id, score: ranked };
       }
       return best?.id ?? null;
