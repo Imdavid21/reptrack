@@ -89,6 +89,13 @@
         50% { opacity: .4; }
       }
     </style>
+    <!-- Vercel Web Analytics (web only; skipped in the native app and on localhost) -->
+    <script>
+      if (/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+        var s = document.createElement("script"); s.defer = true; s.src = "/_vercel/insights/script.js"; document.head.appendChild(s);
+      }
+    </script>
   </head>
 
   <body>
