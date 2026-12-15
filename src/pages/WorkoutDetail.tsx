@@ -126,9 +126,9 @@ export default function WorkoutDetail() {
 
   // Programme sessions are renamed over time, so a same-name match often does
   // not exist. Fall back to the recent earlier workout sharing the most lifts.
-  const needsFallback = !!workout && !previousId;
+  const needsFallback = !!workout;
   const fallbackQuery = useQuery({
-    queryKey: ['previous-by-overlap', workout?.id],
+    queryKey: ['previous-by-overlap', workout?.id, previousId],
     enabled: needsFallback,
     queryFn: async () => {
       if (!workout) return null;
@@ -146,12 +146,15 @@ export default function WorkoutDetail() {
         const theirs = names((data || []).filter(d => d.workout_id === r.id));
         let score = 0;
         mine.forEach(n => { if (theirs.has(n)) score += 1; });
-        if (score >= 2 && (!best || score > best.score)) best = { id: r.id, score };
+        const sameName = r.day_name.toLowerCase() === workout.day_name.toLowerCase();
+        if (score < (sameName ? 1 : 2)) continue;
+        const ranked = score + (sameName ? 0.5 : 0);
+        if (!best || ranked > best.score) best = { id: r.id, score: ranked };
       }
       return best?.id ?? null;
     },
   });
-  const previousDetails = useWorkoutDetails(previousId || fallbackQuery.data || null);
+  const previousDetails = useWorkoutDetails(fallbackQuery.data ?? (fallbackQuery.isLoading ? null : previousId));
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
