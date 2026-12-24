@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { looksLikeInches, toCentimetres } from './physique';
+
+describe('tape readings', () => {
+  it('leaves centimetre check-ins alone', () => {
+    const checkin = { waist_cm: 82, chest_cm: 101, upper_arm_left_cm: 34 };
+    expect(toCentimetres(checkin)).toEqual({ ...checkin, convertedFromInches: false });
+  });
+
+  it('converts a check-in typed in inches', () => {
+    expect(toCentimetres({ waist_cm: 33, chest_cm: 40, upper_arm_left_cm: 13.5, calf_left_cm: null })).toEqual({
+      waist_cm: 83.8, chest_cm: 101.6, upper_arm_left_cm: 34.3, calf_left_cm: null, convertedFromInches: true,
+    });
+  });
+
+  it('does not touch a check-in that mixes a plausible and an implausible reading', () => {
+    expect(looksLikeInches({ waist_cm: 82, upper_arm_left_cm: 14 })).toBe(false);
+  });
+
+  it('treats empty and zero readings as not measured', () => {
+    expect(looksLikeInches({ waist_cm: null, chest_cm: 0 })).toBe(false);
+  });
+
+  it('recognises inches from limbs alone', () => {
+    expect(looksLikeInches({ calf_left_cm: 15, calf_right_cm: 15 })).toBe(true);
+    expect(looksLikeInches({ calf_left_cm: 37 })).toBe(false);
+  });
+});

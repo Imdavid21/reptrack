@@ -1,0 +1,78 @@
+/** Turns database rows into the avatar's timeline input. Kept apart from the hook so it can be tested without a backend. */
+import { stripSetSuffix } from '@/lib/exerciseClassification';
+import { getCanonicalName } from '@/lib/exerciseMatching';
+import { localDateKey } from '@/lib/dateKey';
+import type { TapeReadings } from '@/lib/physique';
+import type { TimelineInput } from './timeline';
+
+type Loose = number | string | null;
+interface Extras { energy_level: number | null; pullups: number | null; supplements: unknown }
+interface LoggedSet { workout_id: string; exercise: string; actual_weight: Loose; actual_reps: Loose }
+
+export interface TimelineRows {
+  metrics: ({ date: string; bodyweight: number | null; sleep_hours: number | null } & Extras)[];
+  /** Per-workout habits, the way the app stored energy, pull-ups, supplements and water before daily logs. */
+  habits: ({ workout_id: string; water_intake: number | null } & Extras)[];
+  checkins: ({ checkin_date: string; bodyweight: number | null; body_fat_percentage: number | null } & TapeReadings)[];
+  workouts: { id: string; date: string; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
+  exercises: { workout_id: string; name: string; actual_weight: Loose; actual_reps: Loose }[];
+  /** Sets logged by an earlier version of the app. Sessions that were not copied to `exercises` exist only here. */
+  legacySets: { workout_id: string; exercise_name: string; actual_weight: Loose; actual_reps: Loose }[];
+  activities: { date: string; activity_type: string | null; duration_minutes: number | null; distance_km: number | null }[];
+  meals: { date: string; calories: number | null; protein: number | null }[];
+  water: { timestamp: string; amount: number | null }[];
+}
+
+/** First number in a logged value. "Level 5" is a machine setting, not a load, so it reads as no weight. */
+function readNumber(value: Loose): number {
+  if (typeof value !== 'string') return Number(value) || 0;
+  return /level/i.test(value) ? 0 : Number(value.match(/\d+(\.\d+)?/)?.[0] ?? 0);
+}
+
+function countExtras({ energy_level, pullups, supplements }: Extras): number {
+  const taken = supplements && typeof supplements === 'object' ? Object.values(supplements).filter(Boolean).length : 0;
+  return Number(Number(energy_level) > 0) + Number(Number(pullups) > 0) + taken;
+}
+
+const nameOf = (name: string) => getCanonicalName(stripSetSuffix(name));
+
+/** Sets of sessions that never reached `exercises`. Some of those sessions were saved twice, so one per day is kept. */
+function uncopiedSets(rows: TimelineRows, dateOf: Map<string, string>): LoggedSet[] {
+  const copied = new Set(rows.exercises.map(set => set.workout_id));
+  const sessionOf = new Map<string, string>();
+  return rows.legacySets.filter(({ workout_id: id }) => {
+    const date = dateOf.get(id);
+    if (!date || copied.has(id)) return false;
+    if (!sessionOf.has(date)) sessionOf.set(date, id);
+    return sessionOf.get(date) === id;
+  }).map(set => ({ ...set, exercise: nameOf(set.exercise_name) }));
+}
+
+export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'> {
+  const workouts = rows.workouts.filter(workout => !workout.is_skipped);
+  const dateOf = new Map(workouts.map(workout => [workout.id, workout.date]));
+  const sets = [...rows.exercises.map(set => ({ ...set, exercise: nameOf(set.name) })), ...uncopiedSets(rows, dateOf)].filter(set => dateOf.has(set.workout_id));
+  const hasSets = new Set(sets.map(set => set.workout_id));
+  const habits = rows.habits.flatMap(row => {
+    const date = dateOf.get(row.workout_id);
+    return date ? [{ ...row, date }] : [];
+  });
+  const water = rows.water.map(row => ({ date: localDateKey(new Date(row.timestamp)), litres: Number(row.amount) || 0 }));
+  const waterDays = new Set(water.map(drink => drink.date));
+
+  return {
+    metrics: [
+      ...rows.metrics.map(row => ({ date: row.date, bodyweight: row.bodyweight, sleepHours: row.sleep_hours, extras: countExtras(row) })),
+      ...habits.map(row => ({ date: row.date, bodyweight: null, sleepHours: null, extras: countExtras(row) })),
+    ],
+    checkins: rows.checkins.map(row => ({ ...row, date: row.checkin_date, bodyFatPercent: row.body_fat_percentage })),
+    sets: sets.map(set => ({ date: dateOf.get(set.workout_id) as string, exercise: set.exercise, weight: readNumber(set.actual_weight), reps: readNumber(set.actual_reps) })),
+    // An empty row is a session that was opened and never used.
+    workouts: workouts.filter(row => hasSets.has(row.id) || Number(row.workout_duration_minutes) > 0).map(row => ({
+      date: row.date, minutes: Number(row.workout_duration_minutes) || 0, rated: row.post_difficulty != null || row.post_satisfaction != null,
+    })),
+    activities: rows.activities.map(row => ({ date: row.date, type: row.activity_type ?? '', minutes: Number(row.duration_minutes) || 0, km: Number(row.distance_km) || 0 })),
+    meals: rows.meals.map(row => ({ date: row.date, calories: Number(row.calories) || 0, protein: Number(row.protein) || 0 })),
+    water: [...water, ...habits.filter(row => Number(row.water_intake) > 0 && !waterDays.has(row.date)).map(row => ({ date: row.date, litres: Number(row.water_intake) }))],
+  };
+}

@@ -113,6 +113,13 @@ const ACTIVITY_MUSCLE_LOAD: Record<string, Partial<Record<string, number>>> = {
   boxing: { 'Front Delts': 0.5, 'Side Delts': 0.5, 'Rear Delts': 0.5, Core: 1.5, Triceps: 1, Biceps: 0.5, Lats: 0.3, Traps: 0.2 },
 };
 
+/** Equivalent hard sets a logged activity gives each muscle. */
+export function activityMuscleSets({ activity_type, duration_minutes }: InsightActivity): { muscle: string; sets: number }[] {
+  const load = ACTIVITY_MUSCLE_LOAD[activity_type];
+  if (!load || !(duration_minutes > 0)) return [];
+  return Object.entries(load).map(([muscle, perThirtyMinutes]) => ({ muscle, sets: (perThirtyMinutes ?? 0) * duration_minutes / 30 }));
+}
+
 // Movement ideas to surface for a muscle that's missing or low.
 const MOVEMENT_IDEAS: Record<string, string> = {
   'Upper Chest': 'Incline Dumbbell Press',
@@ -166,13 +173,8 @@ export function analyzeMuscles(sets: InsightSet[], rangeDays: number, activities
   // --- Equivalent-set contribution from logged activity (see ACTIVITY_MUSCLE_LOAD) ---
   const activitySetCount: Record<string, number> = {};
   for (const muscle of TRACKED_MUSCLES) activitySetCount[muscle] = 0;
-  for (const a of activities) {
-    const load = ACTIVITY_MUSCLE_LOAD[a.activity_type];
-    if (!load || a.duration_minutes <= 0) continue;
-    const factor = a.duration_minutes / 30;
-    for (const [muscle, perThirtyMin] of Object.entries(load)) {
-      if (muscle in activitySetCount) activitySetCount[muscle] += (perThirtyMin ?? 0) * factor;
-    }
+  for (const activity of activities) {
+    for (const { muscle, sets: equivalent } of activityMuscleSets(activity)) activitySetCount[muscle] += equivalent;
   }
 
   const balance: MuscleBalance[] = TRACKED_MUSCLES.map((bodyPart) => {

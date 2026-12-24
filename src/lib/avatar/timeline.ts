@@ -1,0 +1,379 @@
+/**
+ * Everything a person has logged, laid out as one value per day, so the avatar can stand at any date.
+ *
+ * Pure functions. Absent data stays absent: a day without a log is `null` or unlogged, never zero.
+ */
+import { getMuscleSubRegions } from '@/lib/exerciseClassification';
+import { sessionExerciseType } from '@/lib/exerciseLibrary';
+import { activityMuscleSets, estimateOneRepMax, LANDMARKS } from '@/lib/muscleInsights';
+import { toCentimetres, type TapeReadings } from '@/lib/physique';
+import { BODY_REGIONS, type BodyRegion } from './bodyMesh';
+import type { Girths } from './bodyShape';
+
+export interface TimelineInput {
+  /** Local date key of the last day to show. */
+  today: string;
+  heightCm?: number | null;
+  startWeightKg?: number | null;
+  goalWeightKg?: number | null;
+  age?: number | null;
+  gender?: string | null;
+  metrics: { date: string; bodyweight: number | null; sleepHours: number | null; extras: number }[];
+  checkins: ({ date: string; bodyFatPercent: number | null } & TapeReadings)[];
+  sets: { date: string; exercise: string; weight: number; reps: number }[];
+  workouts: { date: string; minutes: number; rated: boolean }[];
+  activities: { date: string; type: string; minutes: number; km: number }[];
+  meals: { date: string; calories: number; protein: number }[];
+  water: { date: string; litres: number }[];
+}
+
+/** What can be logged, in the order the app lists it. */
+export const DOMAINS = ['weight', 'training', 'activity', 'food', 'water', 'sleep', 'checkins'] as const;
+export type Domain = (typeof DOMAINS)[number];
+
+export interface DomainTrack {
+  /** Records per day: weigh-ins, sets, activities, meals, drinks, nights, check-ins. 0 means nothing was logged. */
+  counts: Uint16Array;
+  /** Their sum per day, in kg, sets, minutes, kcal, litres, hours or entries. */
+  amounts: Float32Array;
+}
+
+export interface LiftTrack {
+  exercise: string;
+  regions: { region: BodyRegion; fraction: number }[];
+  /** Best set of each session, oldest first. */
+  sessions: { day: number; strength: number; weight: number; reps: number }[];
+  /** Day index of every set, oldest first. */
+  setDays: number[];
+}
+
+export interface MeasuredCheckin {
+  day: number;
+  girths: Partial<Girths>;
+  bodyFatPercent: number | null;
+  convertedFromInches: boolean;
+}
+
+export interface BodyTimeline {
+  /** Date keys, one per calendar day. */
+  days: string[];
+  heightCm: number;
+  /** Smoothed weight per day: the mean of the last seven days' weigh-ins, carried across gaps. */
+  weight: Float32Array;
+  weighIns: { day: number; kg: number }[];
+  /** Estimated body fat per day, passing through every measured value. */
+  bodyFat: Float32Array;
+  bodyFatIsMeasured: boolean;
+  goal: { weightKg: number; bodyFatPercent: number } | null;
+  checkins: MeasuredCheckin[];
+  domains: Record<Domain, DomainTrack>;
+  protein: Float32Array;
+  distanceKm: Float32Array;
+  workoutCounts: Uint8Array;
+  trainingMinutes: Float32Array;
+  lifts: LiftTrack[];
+  /** Hard sets per region summed up to the start of each day: `(day * regions) + region`, one row longer than `days`. */
+  muscleTotals: Float64Array;
+}
+
+const DAY_MS = 86_400_000;
+/** Date keys have no time zone, so they are counted in UTC to keep every day exactly one step long. */
+export const dayNumber = (key: string) => Math.round(Date.parse(`${key.slice(0, 10)}T00:00:00Z`) / DAY_MS);
+const dateKey = (number: number) => new Date(number * DAY_MS).toISOString().slice(0, 10);
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+const REGION_INDEX = new Map<string, number>(BODY_REGIONS.map((region, i) => [region, i]));
+
+/** Share of a weight change that is lean tissue; the rest is fat. */
+const LEAN_SHARE = 0.25;
+
+export function buildBodyTimeline(input: TimelineInput): BodyTimeline | null {
+  const dates = [input.metrics, input.checkins, input.sets, input.workouts, input.activities, input.meals, input.water]
+    .flatMap((rows: { date: string }[]) => rows.map(row => row.date))
+    .filter(date => date && date <= input.today);
+  if (!dates.length) return null;
+
+  const first = dayNumber(dates.reduce((a, b) => (a < b ? a : b)));
+  const count = dayNumber(input.today) - first + 1;
+  const days = Array.from({ length: count }, (_, i) => dateKey(first + i));
+  /** Day index of a date, or -1 when it falls outside the timeline. */
+  const at = (date: string) => {
+    const index = dayNumber(date) - first;
+    return index >= 0 && index < count ? index : -1;
+  };
+  const heightCm = Number(input.heightCm) > 0 ? Number(input.heightCm) : 170;
+
+  const domains = Object.fromEntries(DOMAINS.map(domain => [domain, { counts: new Uint16Array(count), amounts: new Float32Array(count) }])) as Record<Domain, DomainTrack>;
+  const log = (domain: Domain, date: string, amount: number) => {
+    const day = at(date);
+    if (day < 0) return -1;
+    domains[domain].counts[day]++;
+    domains[domain].amounts[day] += amount;
+    return day;
+  };
+
+  const weighIns = input.metrics
+    .filter(row => Number(row.bodyweight) > 0 && at(row.date) >= 0)
+    .map(row => ({ day: at(row.date), kg: Number(row.bodyweight) }))
+    .sort((a, b) => a.day - b.day);
+  for (const row of input.metrics) {
+    if (Number(row.bodyweight) > 0) log('weight', row.date, Number(row.bodyweight));
+    if (Number(row.sleepHours) > 0) log('sleep', row.date, Number(row.sleepHours));
+    for (let i = 0; i < row.extras; i++) log('checkins', row.date, 1);
+  }
+
+  const protein = new Float32Array(count), distanceKm = new Float32Array(count), trainingMinutes = new Float32Array(count);
+  const workoutCounts = new Uint8Array(count);
+  for (const meal of input.meals) {
+    const day = log('food', meal.date, meal.calories);
+    if (day >= 0) protein[day] += meal.protein;
+  }
+  for (const drink of input.water) log('water', drink.date, drink.litres);
+  for (const workout of input.workouts) {
+    const day = at(workout.date);
+    if (day < 0) continue;
+    workoutCounts[day]++;
+    trainingMinutes[day] += workout.minutes;
+    if (workout.rated) log('checkins', workout.date, 1);
+  }
+
+  const daily = new Float64Array(count * BODY_REGIONS.length);
+  const credit = (day: number, region: string, sets: number) => {
+    const r = REGION_INDEX.get(region);
+    if (r !== undefined) daily[day * BODY_REGIONS.length + r] += sets;
+  };
+  for (const activity of input.activities) {
+    const day = log('activity', activity.date, activity.minutes);
+    if (day < 0) continue;
+    distanceKm[day] += activity.km;
+    for (const { muscle, sets } of activityMuscleSets({ activity_type: activity.type, duration_minutes: activity.minutes })) credit(day, muscle, sets);
+  }
+
+  const weight = weightTrack(weighIns, count, input.startWeightKg);
+  const lifts = buildLifts(input.sets, at, weight[count - 1]);
+  for (const set of input.sets) log('training', set.date, 1);
+  for (const lift of lifts) for (const day of lift.setDays) for (const { region, fraction } of lift.regions) credit(day, region, fraction);
+  const muscleTotals = new Float64Array((count + 1) * BODY_REGIONS.length);
+  for (let i = 0; i < daily.length; i++) muscleTotals[i + BODY_REGIONS.length] = muscleTotals[i] + daily[i];
+
+  const checkins = input.checkins.map(row => readCheckin(row, at)).filter((row): row is MeasuredCheckin => row !== null).sort((a, b) => a.day - b.day);
+  for (const checkin of checkins) log('checkins', days[checkin.day], 1);
+
+  const measuredFat = checkins.filter(row => row.bodyFatPercent != null).map(row => ({ day: row.day, percent: row.bodyFatPercent as number }));
+  const anchors = measuredFat.length ? measuredFat : [{ day: count - 1, percent: typicalBodyFat(weight[count - 1], heightCm, input.age, input.gender) }];
+  const fatAt = (kg: number, day: number) => estimateBodyFat(kg, day, anchors, weight);
+  const goalWeight = Number(input.goalWeightKg);
+
+  return {
+    days, heightCm, weight, weighIns, checkins, domains, protein, distanceKm, workoutCounts, trainingMinutes, lifts, muscleTotals,
+    bodyFat: weight.map((kg, day) => fatAt(kg, day)),
+    bodyFatIsMeasured: measuredFat.length > 0,
+    goal: goalWeight > 0 ? { weightKg: goalWeight, bodyFatPercent: fatAt(goalWeight, count - 1) } : null,
+  };
+}
+
+/** Seven-day mean at every weigh-in, joined by straight lines so days without one still have a size. */
+function weightTrack(weighIns: { day: number; kg: number }[], count: number, startWeightKg?: number | null): Float32Array {
+  const out = new Float32Array(count);
+  if (!weighIns.length) return out.fill(Number(startWeightKg) > 0 ? Number(startWeightKg) : 70);
+  const points = weighIns.map(({ day }) => {
+    const recent = weighIns.filter(other => other.day <= day && other.day > day - 7);
+    return { day, kg: recent.reduce((sum, other) => sum + other.kg, 0) / recent.length };
+  });
+  let next = 0;
+  for (let day = 0; day < count; day++) {
+    while (next < points.length && points[next].day < day) next++;
+    const before = points[next - 1], after = points[next];
+    if (!after) out[day] = before.kg;
+    else if (!before || after.day === day) out[day] = after.kg;
+    else out[day] = before.kg + (after.kg - before.kg) * (day - before.day) / (after.day - before.day);
+  }
+  return out;
+}
+
+/** Body fat for a build, from height and weight alone (Deurenberg 1991). Used only until a value has been logged. */
+function typicalBodyFat(weightKg: number, heightCm: number, age?: number | null, gender?: string | null): number {
+  const bmi = weightKg / (heightCm / 100) ** 2;
+  return clamp(1.2 * bmi + 0.23 * (Number(age) || 30) - (gender === 'female' ? 0 : 10.8) - 5.4, 5, 50);
+}
+
+/** Moves from the measured days by assuming a fixed share of every weight change is lean tissue. */
+function estimateBodyFat(kg: number, day: number, anchors: { day: number; percent: number }[], weight: Float32Array): number {
+  const from = (anchor: { day: number; percent: number }) => {
+    const lean = weight[anchor.day] * (1 - anchor.percent / 100) + LEAN_SHARE * (kg - weight[anchor.day]);
+    return clamp((1 - lean / kg) * 100, 4, 60);
+  };
+  const after = anchors.find(anchor => anchor.day >= day);
+  const before = [...anchors].reverse().find(anchor => anchor.day <= day);
+  if (!before || !after || before === after) return from((before ?? after) as { day: number; percent: number });
+  const share = (day - before.day) / (after.day - before.day);
+  return from(before) * (1 - share) + from(after) * share;
+}
+
+function readCheckin(row: TimelineInput['checkins'][number], at: (date: string) => number): MeasuredCheckin | null {
+  const day = at(row.date);
+  const tape = toCentimetres(row);
+  const read = (value: number | null | undefined) => (Number(value) > 0 ? Number(value) : undefined);
+  const girths: Partial<Girths> = {
+    waist: read(tape.waist_cm), chest: read(tape.chest_cm),
+    armLeft: read(tape.upper_arm_left_cm), armRight: read(tape.upper_arm_right_cm),
+    calfLeft: read(tape.calf_left_cm), calfRight: read(tape.calf_right_cm),
+  };
+  const bodyFatPercent = read(row.bodyFatPercent) ?? null;
+  if (day < 0 || (bodyFatPercent === null && Object.values(girths).every(value => value === undefined))) return null;
+  return { day, girths, bodyFatPercent, convertedFromInches: tape.convertedFromInches };
+}
+
+function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, bodyweight: number): LiftTrack[] {
+  const byExercise = new Map<string, LiftTrack>();
+  for (const set of sets) {
+    const day = at(set.date);
+    if (day < 0 || !set.exercise) continue;
+    let lift = byExercise.get(set.exercise);
+    if (!lift) {
+      const regions = getMuscleSubRegions(set.exercise).filter(({ region }) => REGION_INDEX.has(region)) as LiftTrack['regions'];
+      lift = { exercise: set.exercise, regions, sessions: [], setDays: [] };
+      byExercise.set(set.exercise, lift);
+    }
+    lift.setDays.push(day);
+    const strength = setStrength(set, bodyweight);
+    if (strength <= 0) continue;
+    const session = lift.sessions.find(item => item.day === day);
+    if (!session) lift.sessions.push({ day, strength, weight: set.weight, reps: set.reps });
+    else if (strength > session.strength) Object.assign(session, { strength, weight: set.weight, reps: set.reps });
+  }
+  for (const lift of byExercise.values()) {
+    lift.setDays.sort((a, b) => a - b);
+    lift.sessions.sort((a, b) => a.day - b.day);
+  }
+  return [...byExercise.values()].sort((a, b) => b.setDays.length - a.setDays.length);
+}
+
+/**
+ * Estimated one-rep max of a set. Bodyweight moves count today's bodyweight on every date, so the figure follows reps
+ * and added load rather than falling whenever the person gets lighter. Timed holds have no comparable strength.
+ */
+function setStrength({ exercise, weight, reps }: TimelineInput['sets'][number], bodyweight: number): number {
+  if (/\bassisted\b/i.test(exercise)) return estimateOneRepMax(bodyweight - weight, reps);
+  const type = sessionExerciseType(exercise);
+  if (type === 'timed') return 0;
+  const liftsBody = type === 'bodyweight' || (type === 'weighted_bw' && !/cable|machine/i.test(exercise));
+  if (!liftsBody) return estimateOneRepMax(weight, reps);
+  // Some people type their own weight as the load. Nobody adds that much, so it is not counted twice.
+  return estimateOneRepMax(bodyweight + (weight > bodyweight * 0.6 ? 0 : weight), reps);
+}
+
+// --- Reading the timeline at a date ------------------------------------------------------------------------------
+
+/** What the thickness of the lines on the body stands for. */
+export type InkLayer = 'week' | 'strength' | 'total';
+
+/** Gain in estimated strength drawn at full thickness: twice the starting strength. */
+export const FULL_STRENGTH_GAIN = 1;
+const BASELINE_DAYS = 28;
+const CURRENT_DAYS = 56;
+
+/** Hard sets a region received in the `span` days ending on `day`. */
+export function setsInWindow(timeline: BodyTimeline, region: BodyRegion, day: number, span = 7): number {
+  const r = BODY_REGIONS.indexOf(region), size = BODY_REGIONS.length;
+  const end = Math.min(timeline.days.length, Math.floor(day) + 1);
+  return timeline.muscleTotals[end * size + r] - timeline.muscleTotals[Math.max(0, end - span) * size + r];
+}
+
+export interface LiftGain { exercise: string; from: number; to: number; gain: number; sets: number }
+
+/** Strength of a lift by `day` against its own first four weeks, or null while there is nothing to compare. */
+export function liftGain(lift: LiftTrack, day: number): LiftGain | null {
+  const start = lift.sessions[0]?.day;
+  if (start === undefined || day < start + BASELINE_DAYS) return null;
+  const best = (from: number, to: number) => lift.sessions.reduce((top, session) => (session.day >= from && session.day <= to ? Math.max(top, session.strength) : top), 0);
+  const latest = lift.sessions.reduce((last, session) => (session.day <= day ? session.day : last), start);
+  if (latest < start + BASELINE_DAYS) return null;
+  const from = best(start, start + BASELINE_DAYS - 1);
+  // A lift that has been dropped keeps the strength it had when it was last trained.
+  const to = best(Math.max(start + BASELINE_DAYS, latest - CURRENT_DAYS + 1), latest);
+  return { exercise: lift.exercise, from, to, gain: to / from - 1, sets: lift.setDays.filter(setDay => setDay <= day).length };
+}
+
+/**
+ * Strength gain of a region: the middle one of the lifts that train it, counting each by the sets it gave the region.
+ * A middle value is used because switching equipment can make a single lift jump by several hundred percent.
+ */
+export function strengthGain(timeline: BodyTimeline, region: BodyRegion, day: number): { gain: number | null; lifts: LiftGain[] } {
+  const lifts: (LiftGain & { credit: number })[] = [];
+  for (const lift of timeline.lifts) {
+    const share = lift.regions.find(item => item.region === region)?.fraction;
+    const change = share ? liftGain(lift, day) : null;
+    if (share && change) lifts.push({ ...change, credit: change.sets * share });
+  }
+  const half = lifts.reduce((sum, lift) => sum + lift.credit, 0) / 2;
+  let passed = 0;
+  const middle = [...lifts].sort((a, b) => a.gain - b.gain).find(lift => (passed += lift.credit) >= half);
+  return { gain: middle?.gain ?? null, lifts: lifts.sort((a, b) => b.credit - a.credit) };
+}
+
+/** Line weight per region, 0 to 1, in `BODY_REGIONS` order. */
+export function inkAt(timeline: BodyTimeline, layer: InkLayer, day: number): number[] {
+  const weeks = Math.max(1, timeline.days.length / 7);
+  return BODY_REGIONS.map(region => {
+    const target = LANDMARKS[region].mav;
+    if (layer === 'strength') return clamp((strengthGain(timeline, region, day).gain ?? 0) / FULL_STRENGTH_GAIN, 0, 1);
+    if (layer === 'total') return clamp(setsInWindow(timeline, region, day, timeline.days.length) / (target * weeks), 0, 1);
+    return clamp(setsInWindow(timeline, region, day) / target, 0, 1);
+  });
+}
+
+/** Share of the everyday domains logged on each day, 0 to 255, for the ring around the feet. */
+export function loggedPerDay(timeline: BodyTimeline): Uint8Array {
+  const everyday = DOMAINS.filter(domain => domain !== 'checkins');
+  return Uint8Array.from(timeline.days, (_, day) => Math.round(everyday.filter(domain => timeline.domains[domain].counts[day] > 0).length / everyday.length * 255));
+}
+
+export interface TimelineSummary {
+  weightKg: number;
+  bodyFatPercent: number;
+  /** The seven days ending on the date. Averages cover logged days only, and are null when there are none. */
+  week: { workouts: number; sets: number; activeMinutes: number | null; km: number; calories: number | null; protein: number | null; litres: number | null; sleepHours: number | null };
+  /** Everything since the first log. */
+  total: { workouts: number; activeMinutes: number; km: number; loggedDays: number; records: Record<Domain, number> };
+}
+
+export function summaryAt(timeline: BodyTimeline, day: number): TimelineSummary {
+  const end = clamp(Math.round(day), 0, timeline.days.length - 1);
+  const { domains } = timeline;
+  const sum = (values: ArrayLike<number>, from: number) => {
+    let total = 0;
+    for (let i = Math.max(0, from); i <= end; i++) total += values[i];
+    return total;
+  };
+  const perLoggedDay = (amounts: Float32Array, domain: Domain) => {
+    let logged = 0;
+    for (let i = Math.max(0, end - 6); i <= end; i++) if (domains[domain].counts[i]) logged++;
+    return logged ? sum(amounts, end - 6) / logged : null;
+  };
+  const activeMinutes = (from: number) => Math.round(sum(domains.activity.amounts, from) + sum(timeline.trainingMinutes, from));
+  let loggedDays = 0;
+  for (let i = 0; i <= end; i++) if (DOMAINS.some(domain => domains[domain].counts[i])) loggedDays++;
+
+  return {
+    weightKg: timeline.weight[end],
+    bodyFatPercent: timeline.bodyFat[end],
+    week: {
+      workouts: sum(timeline.workoutCounts, end - 6),
+      sets: sum(domains.training.counts, end - 6),
+      activeMinutes: activeMinutes(end - 6) || null,
+      km: sum(timeline.distanceKm, end - 6),
+      calories: perLoggedDay(domains.food.amounts, 'food'),
+      protein: perLoggedDay(timeline.protein, 'food'),
+      litres: perLoggedDay(domains.water.amounts, 'water'),
+      sleepHours: perLoggedDay(domains.sleep.amounts, 'sleep'),
+    },
+    total: {
+      workouts: sum(timeline.workoutCounts, 0),
+      activeMinutes: activeMinutes(0),
+      km: sum(timeline.distanceKm, 0),
+      loggedDays,
+      records: Object.fromEntries(DOMAINS.map(domain => [domain, sum(domains[domain].counts, 0)])) as Record<Domain, number>,
+    },
+  };
+}
