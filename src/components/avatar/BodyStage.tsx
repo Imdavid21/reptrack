@@ -5,15 +5,9 @@ import type { BodyRegion } from '@/lib/avatar/bodyMesh';
 import type { BodyModel, ShapeParams } from '@/lib/avatar/bodyShape';
 import { cn } from '@/lib/utils';
 import { BodyScene, type RingDays } from './bodyScene';
+import { BACK, FACING, FRONT } from './facing';
 import { easeInOut, easeOut, useAnimation } from './useAnimation';
 
-const FRONT = -0.4, SIDE = -1.15, BACK = Math.PI - 0.4;
-/** Which way the figure turns to show a muscle. */
-const FACING: Record<BodyRegion, number> = {
-  'Upper Chest': FRONT, 'Mid Chest': FRONT, 'Lower Chest': FRONT, 'Front Delts': FRONT, Biceps: FRONT, Forearms: FRONT, Core: FRONT, Quads: FRONT,
-  'Side Delts': SIDE,
-  Lats: BACK, Traps: BACK, 'Lower Back': BACK, 'Rear Delts': BACK, Triceps: BACK, Glutes: BACK, Hamstrings: BACK, Calves: BACK,
-};
 const TAP_SLOP = 6; // px
 const GLIDE = 180; // ms
 
@@ -27,6 +21,8 @@ interface BodyStageProps {
   ink: number[];
   ring: RingDays;
   day: number;
+  /** Which way the figure stands while no muscle is selected. */
+  facing?: number;
   selected: BodyRegion | null;
   onSelect: (region: BodyRegion | null) => void;
   /** Describes the picture for people who cannot see it. */
@@ -35,16 +31,18 @@ interface BodyStageProps {
   children?: ReactNode;
   /** What the outline stands for. Left out when there is no figure to outline. */
   legend?: ReactNode;
+  /** Another height than on the overview. */
+  className?: string;
 }
 
-export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ring, day, selected, onSelect, label, legend, children }: BodyStageProps) {
+export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ring, day, facing = FRONT, selected, onSelect, label, legend, className, children }: BodyStageProps) {
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<BodyScene | null>(null);
   const [failed, setFailed] = useState(false);
-  const [showsBack, setShowsBack] = useState(false);
+  const [showsBack, setShowsBack] = useState(Math.cos(facing) < 0);
   const reduceMotion = useReducedMotion();
   const { run, stop } = useAnimation();
-  const yaw = useRef(FRONT);
+  const yaw = useRef(facing);
   const drag = useRef<{ x: number; y: number; yaw: number; moved: boolean; trail: { x: number; time: number }[] } | null>(null);
 
   const setYaw = useCallback((radians: number) => {
@@ -116,8 +114,8 @@ export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ri
   }, [scene, selected, turnTo]);
 
   // A short turn on arrival, so it is clear at a glance that the figure can be turned. It ends at the selected muscle.
-  const arriveAt = useRef(FRONT);
-  arriveAt.current = selected ? FACING[selected] : FRONT;
+  const arriveAt = useRef(facing);
+  arriveAt.current = selected ? FACING[selected] : facing;
   useEffect(() => {
     if (!scene || reduceMotion) return;
     const end = arriveAt.current;
@@ -160,7 +158,7 @@ export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ri
   return (
     <div
       ref={host}
-      className={cn('relative w-full touch-pan-y select-none text-foreground', failed ? 'h-48' : 'h-[clamp(360px,54svh,560px)] cursor-grab active:cursor-grabbing lg:h-[clamp(480px,66svh,680px)]')}
+      className={cn('relative w-full touch-pan-y select-none text-foreground', failed ? 'h-48' : 'h-[clamp(360px,54svh,560px)] cursor-grab active:cursor-grabbing lg:h-[clamp(480px,66svh,680px)]', !failed && className)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

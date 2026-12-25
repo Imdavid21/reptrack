@@ -177,6 +177,7 @@ const RING_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D uDays;
 uniform float uAhead;
+uniform float uDated;
 uniform float uDark;
 uniform float uHair;
 uniform vec3 uInkColor;
@@ -214,9 +215,9 @@ void main() {
   float month = logged.g > 0.5 ? smoothstep(-0.5, 0.5, (radius - INNER + 0.34) / pixel) * step(radius, INNER) * tick : 0.0;
   alpha = max(alpha, max(month * 0.8, circle(radius, INNER, pixel) * 0.42));
 
-  // Pointer to the current day.
+  // Pointer to the current day, unless the ring stands for no days.
   vec2 tip = vec2(abs(vFloor.x), vFloor.y - INNER - REACH - 0.10);
-  if (tip.y > 0.0 && tip.y < 0.34) alpha = max(alpha, 1.0 - smoothstep(-pixel, pixel, tip.x - tip.y * 0.52));
+  if (uDated > 0.5 && tip.y > 0.0 && tip.y < 0.34) alpha = max(alpha, 1.0 - smoothstep(-pixel, pixel, tip.x - tip.y * 0.52));
 
   vec2 under = vec2(vFloor.x * uTurn.x - vFloor.y * uTurn.y, vFloor.x * uTurn.y + vFloor.y * uTurn.x);
   vec2 foot = vec2(abs(under.x) - uFeet.x, under.y - uFeet.y) * vec2(1.5, 0.85);
@@ -560,6 +561,7 @@ export class BodyScene {
     gl.disable(gl.CULL_FACE);
     const ring = activate(programs.ring, this.viewMatrix(0, 0));
     gl.uniform1f(ring.uFloor, this.model.floor);
+    gl.uniform1f(ring.uDated, this.ring.values.length ? 1 : 0);
     gl.uniform1f(ring.uAhead, Math.ceil(this.day) - this.day);
     gl.uniform1f(ring.uDark, theme.dark ? 1 : 0);
     gl.uniform2fv(ring.uFeet, this.feet);
