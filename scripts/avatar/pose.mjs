@@ -25,7 +25,14 @@ function rotationAt(axis, degrees, pivot) {
 
 export const transformPoint = (m, p) => [0, 1, 2].map(r => m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3]);
 
-export function createPose(source, positions) {
+/** Degrees each finger segment closes, and how far the thumb folds: resting, around a bar, and flat on the floor. */
+export const HANDS = {
+  relaxed: { curl: [0, 12, 20, 12], step: 2, thumb: 8, together: 0.65 },
+  grip: { curl: [0, 72, 88, 48], step: 1, thumb: 34, together: 0.65 },
+  flat: { curl: [0, -14, 2, 2], step: 0, thumb: -4, together: 0.2 },
+};
+
+export function createPose(source, positions, hand = HANDS.relaxed) {
   const { bones, skinWeights, groupVertices, vertexCount } = source;
   const average = ids => [0, 1, 2].map(k => ids.reduce((sum, i) => sum + positions[i * 3 + k], 0) / ids.length);
   const joint = (bone, end = 'head') => {
@@ -55,16 +62,16 @@ export function createPose(source, positions) {
     const index = normalise(subtract(joint(`finger2-1.${side}`, 'tail'), joint(`finger2-1.${side}`)));
     const gap = Math.acos(thumb[0] * index[0] + thumb[1] * index[1] + thumb[2] * index[2]) * 180 / Math.PI;
     turn('finger1-1', [cross(thumb, index), gap * 0.34]);
-    turn('finger1-2', [cross(thumb, index), 8]);
+    turn('finger1-2', [cross(thumb, index), 8], ...(hand === HANDS.grip ? [[palm.map(x => x * k), -22], [cross(palm, thumb).map(x => x * k), hand.thumb]] : []));
     for (let finger = 2; finger <= 5; finger++) {
       for (let segment = 1; segment <= 3; segment++) {
         const bone = `finger${finger}-${segment}.${side}`;
         const along = normalise(subtract(joint(bone, 'tail'), joint(bone)));
-        const curl = [cross(palm, along).map(x => x * k), [0, 12, 20, 12][segment] + (finger - 2) * 2];
+        const curl = [cross(palm, along).map(x => x * k), hand.curl[segment] + (finger - 2) * hand.step];
         if (segment > 1) { turn(`finger${finger}-${segment}`, curl); continue; }
         // Close the gaps between fingers by turning each towards the middle one.
         const spread = Math.acos(Math.min(1, along[0] * middle[0] + along[1] * middle[1] + along[2] * middle[2])) * 180 / Math.PI;
-        turn(`finger${finger}-1`, curl, [cross(along, middle), spread * 0.65]);
+        turn(`finger${finger}-1`, curl, [cross(along, middle), spread * hand.together]);
       }
     }
   }

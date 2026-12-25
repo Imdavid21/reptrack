@@ -11,7 +11,8 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { addScaled, neighbours, openSource, smoothstep, triangulate, vertexNormals } from './source.mjs';
 import { bakeOcclusion } from './occlusion.mjs';
-import { createPose, transformPoint } from './pose.mjs';
+import { createPose, HANDS, transformPoint } from './pose.mjs';
+import { writeRig } from './rig.mjs';
 import { REGIONS, regionFields, shortsField } from './regions.mjs';
 
 const root = process.argv[2];
@@ -241,6 +242,11 @@ function writeAsset() {
     },
     sections,
   };
+  writeRig(path.join(path.dirname(output), 'rig.bin'), {
+    source, kept, mirror, at, posed, planes, step,
+    grip: createPose(source, positions, HANDS.grip).points(positions), flat: createPose(source, positions, HANDS.flat).points(positions),
+  });
+
   const json = Buffer.from(JSON.stringify(header));
   const lead = Buffer.alloc(4);
   lead.writeUInt32LE(json.length);

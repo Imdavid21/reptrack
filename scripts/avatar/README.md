@@ -4,6 +4,9 @@
 base mesh, its morph targets, skin weights and rig, which their authors released under CC0 1.0 (public domain).
 No MakeHuman program code is used here.
 
+`src/assets/avatar/rig.bin` is written by the same run. It holds the joints and skin weights that let the figure do
+exercises (see `rig.mjs`). The exercises themselves are written in `src/lib/movement`.
+
 ## Rebuild
 
 The source assets are not kept in this repository. They ship in the `mpfb2` data folder of the MakeHuman project

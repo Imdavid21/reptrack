@@ -11,8 +11,8 @@ import { morphCage, type BodyModel, type ShapeParams } from '@/lib/avatar/bodySh
 
 const REGION_COUNT = BODY_REGIONS.length;
 const SHORTS = REGION_COUNT; // field index after the muscles
-const FIELD_SLOTS = 5; // vec4 attributes: 17 muscles, the shorts, two spare
-const SLICE_CM = 1.5;
+export const FIELD_SLOTS = 5; // vec4 attributes: 17 muscles, the shorts, two spare
+export const SLICE_CM = 1.5;
 const OUTLINE_PX = 1.1;
 const COVERED = 4; // stencil value of the body; the comparison counts up from there
 const TAP_REACH = 0.4; // about 4 cm: a tap this close to a muscle selects it
@@ -59,7 +59,8 @@ void main() {
   gl_Position = uProjection * view;
 }`;
 
-const BODY_FRAGMENT = `#version 300 es
+/** Needs vField0 to vField4, vNormal, vToEye, vHeight (which carries the skin lines) and vOpen from the vertex shader. */
+export const BODY_FRAGMENT = `#version 300 es
 precision highp float;
 #define REGIONS ${REGION_COUNT}
 uniform float uInk[REGIONS];
@@ -228,7 +229,7 @@ void main() {
 }`;
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
-interface Program { program: WebGLProgram; uniforms: Uniforms }
+export interface Program { program: WebGLProgram; uniforms: Uniforms }
 interface Skin { vertexArray: WebGLVertexArrayObject; position: WebGLBuffer; normal: WebGLBuffer; positions: Float32Array; normals: Float32Array; lift: number }
 
 const smooth = (from: number, to: number, x: number) => {
@@ -236,13 +237,40 @@ const smooth = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function parseColor(css: string): [number, number, number] {
+export function parseColor(css: string): [number, number, number] {
   const channels = css.match(/[\d.]+/g)?.map(Number) ?? [];
   if (css.startsWith('#')) {
     const hex = css.length === 4 ? css.slice(1).replace(/./g, '$&$&') : css.slice(1);
     return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
   }
   return [channels[0] / 255, channels[1] / 255, channels[2] / 255];
+}
+
+/** How far each vertex rises between muscles and sinks in the grooves, per unit of definition. */
+export function buildRelief({ cage, surface }: BodyModel, fields: Float32Array[]): Float32Array {
+  const normals = writeNormals(surface.apply(cage.positions, 3), surface.triangles, new Float32Array(surface.count * 3));
+  for (let i = 0; i < surface.count; i++) {
+    let best = -1, second = 0;
+    for (let r = 0; r < REGION_COUNT; r++) {
+      const value = fields[r][i];
+      if (value > best) { second = Math.max(second, best); best = value; } else if (value > second) second = value;
+    }
+    const lift = smooth(-0.03, 0.30, best - second) - 0.55;
+    for (let k = 0; k < 3; k++) normals[i * 3 + k] *= lift;
+  }
+  return normals;
+}
+
+/** Muscle distances as the vec4 attributes the shader reads. */
+export function packFields(fields: Float32Array[], count: number): Int8Array[] {
+  return slots.map(slot => {
+    const packed = new Int8Array(count * 4).fill(-127);
+    for (let c = 0; c < 4; c++) {
+      const field = fields[slot * 4 + c];
+      if (field) for (let i = 0; i < count; i++) packed[i * 4 + c] = Math.round(Math.max(-1, Math.min(1, field[i] * 2)) * 127);
+    }
+    return packed;
+  });
 }
 
 export class BodyScene {
@@ -288,7 +316,7 @@ export class BodyScene {
     this.model = model;
     this.cageScratch = new Float32Array(model.cage.positions.length);
     this.fields = model.cage.fields.map(field => model.surface.apply(field, 1));
-    this.relief = this.buildRelief();
+    this.relief = buildRelief(model, this.fields);
     this.feet = this.findSole();
     this.createResources();
     canvas.addEventListener('webglcontextlost', this.handleLost);
@@ -305,21 +333,6 @@ export class BodyScene {
     if (this.ghostShape) this.writeSkin(this.ghost, this.ghostShape);
     this.requestRender();
   };
-
-  private buildRelief(): Float32Array {
-    const { cage, surface } = this.model;
-    const normals = writeNormals(surface.apply(cage.positions, 3), surface.triangles, new Float32Array(surface.count * 3));
-    for (let i = 0; i < surface.count; i++) {
-      let best = -1, second = 0;
-      for (let r = 0; r < REGION_COUNT; r++) {
-        const value = this.fields[r][i];
-        if (value > best) { second = Math.max(second, best); best = value; } else if (value > second) second = value;
-      }
-      const lift = smooth(-0.03, 0.30, best - second) - 0.55;
-      for (let k = 0; k < 3; k++) normals[i * 3 + k] *= lift;
-    }
-    return normals;
-  }
 
   private findSole(): [number, number] {
     const { cage: { positions, half }, floor } = this.model;
@@ -376,14 +389,7 @@ export class BodyScene {
       gl.vertexAttribPointer(location, size, type, true, 0, 0);
     };
     attribute(2, Uint8Array.from(surface.apply(cage.occlusion, 1), x => Math.max(0, Math.min(255, Math.round(x * 255)))), 1, gl.UNSIGNED_BYTE);
-    for (const slot of slots) {
-      const packed = new Int8Array(surface.count * 4).fill(-127);
-      for (let c = 0; c < 4; c++) {
-        const field = this.fields[slot * 4 + c];
-        if (field) for (let i = 0; i < surface.count; i++) packed[i * 4 + c] = Math.round(Math.max(-1, Math.min(1, field[i] * 2)) * 127);
-      }
-      attribute(3 + slot, packed, 4, gl.BYTE);
-    }
+    packFields(this.fields, surface.count).forEach((packed, slot) => attribute(3 + slot, packed, 4, gl.BYTE));
 
     this.ringQuad = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.ringQuad);
@@ -616,7 +622,7 @@ export class BodyScene {
   }
 }
 
-function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
+export function createProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
   const program = gl.createProgram() as WebGLProgram;
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(type) as WebGLShader;

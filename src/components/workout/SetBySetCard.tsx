@@ -3,6 +3,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, History, MoreHorizonta
 import type { WorkoutExercise, ExerciseSet } from '@/hooks/useWorkouts';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/lib/haptics';
+import { MovementToggle } from '@/components/movement/MovementToggle';
 import { RestTimer } from './RestTimer';
 import { ExerciseHistorySheet } from './ExerciseHistorySheet';
 import { Input } from '@/components/ui/input';
@@ -427,6 +428,8 @@ export function SetBySetCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
+
+      <MovementToggle key={`${exerciseIndex}-${exercise.name}`} exercise={exercise.name} />
 
       <section className="rounded-2xl border border-border bg-card overflow-hidden divide-y divide-border" aria-label="Set context">
         <div className="grid grid-cols-[72px_1fr] px-4 py-2.5"><span className="type-caption">Previous</span><span className="text-sm font-medium tabular-nums text-right">{previousLabel}</span></div>
