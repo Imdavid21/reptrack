@@ -3,8 +3,9 @@ import { format } from 'date-fns';
 import type { BodyTimeline, LoggedActivity, MeasuredCheckin } from '@/lib/avatar/timeline';
 import { localDateKey, parseDateKey } from '@/lib/dateKey';
 import { readNumber } from '@/lib/physique';
+import { formatEstimate } from './activity';
 import { trackOf } from './energy';
-import { capitalise, formatMinutes, formatNumber, plural, withUnit } from './format';
+import { capitalise, formatFullDay, formatMinutes, formatNumber, plural, withUnit } from './format';
 import { workoutPath } from './lifts';
 
 /** A row of the workouts table. */
@@ -157,7 +158,6 @@ export interface Entry {
 const formatKg = (kg: number) => `${formatNumber(kg, 2)} kg`;
 const formatSleep = (hours: number) => formatMinutes(hours * 60);
 const formatKm = (km: number) => `${formatNumber(km, 2)} km`;
-const formatEstimate = (kcal: number | null) => (kcal ? `about ${formatNumber(kcal)} kcal` : undefined);
 const activityName = (type: string) => type.replace(/_/g, ' ') || 'activity';
 
 const GIRTHS = { waist: 'waist', chest: 'chest', armLeft: 'left arm', armRight: 'right arm', calfLeft: 'left calf', calfRight: 'right calf' };
@@ -217,6 +217,12 @@ export function entryLine({ kind, name, facts, value }: Entry): Line {
 
 /** "Today", "Thu, Dec 24" */
 export const dayLabel = (date: string) => (date === localDateKey() ? 'Today' : format(parseDateKey(date), 'EEE, MMM d'));
+
+/** "today", "on Thu, Dec 24", and with the year when it is another one */
+export function onDay(date: string): string {
+  const today = localDateKey();
+  return date === today ? 'today' : `on ${date.slice(0, 4) === today.slice(0, 4) ? dayLabel(date) : formatFullDay(date)}`;
+}
 
 /** A weight outside of these is a typing mistake. The energy estimates ignore it, too. */
 export const WEIGHT_KG = { min: 25, max: 350 };

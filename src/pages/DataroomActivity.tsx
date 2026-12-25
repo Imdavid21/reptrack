@@ -6,10 +6,11 @@ import { NothingLogged } from '@/components/dataroom/DataroomStates';
 import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplorer';
 import { Row, RowList } from '@/components/dataroom/Rows';
 import { Columns, Section } from '@/components/dataroom/Section';
+import { useActivityEntries } from '@/hooks/useActivityEntries';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import type { LoggedActivity } from '@/lib/avatar/timeline';
-import { activityEnergy, activityName, byType, describeDistances, describeGrowth, describeSessions, describeSpeed, readTimings, weekly, type Timing, type TimingRow, type Weekly } from '@/lib/dataroom/activity';
+import { activityEnergy, activityName, byType, describeDistances, describeGrowth, describeSessions, describeSpeed, formatEstimate, readTimings, weekly, type Timing, type Weekly } from '@/lib/dataroom/activity';
 import { formatDay, formatMinutes, formatNumber, formatSigned, plural } from '@/lib/dataroom/format';
 import { daysWith, formatSpan, spanDays, sumIn, type Span } from '@/lib/dataroom/ranges';
 import { fetchAllRows } from '@/lib/supabasePaging';
@@ -17,21 +18,11 @@ import { fetchAllRows } from '@/lib/supabasePaging';
 const within = (activities: LoggedActivity[], { from, to }: Span) => activities.filter(({ day }) => day >= from && day <= to);
 const kilometres = (km: number) => `${formatNumber(km, 1)} km`;
 
-/** Which activities have an entered time. The page does not wait for it, because only speeds and the word "about" depend on it. */
-function useTimings() {
-  const { user } = useAuth();
-  const { data } = useQuery({
-    enabled: !!user, staleTime: 2 * 60_000,
-    queryKey: ['manual-burns', user?.id, 'timings'],
-    queryFn: () => fetchAllRows<TimingRow>((from, to) => supabase.from('calorie_burns')
-      .select('id,intensity_source,calculation_inputs').eq('user_id', user!.id).eq('source', 'manual').order('id').range(from, to)),
-  });
-  return useMemo(() => readTimings(data ?? []), [data]);
-}
-
 function ActivitySections({ timeline, span, bars, byWeek, before, period }: DataroomView) {
   const { days, activities, distanceKm, domains: { activity } } = timeline;
-  const timings = useTimings();
+  // The page does not wait for it: only speeds and the word "about" depend on it.
+  const entries = useActivityEntries();
+  const timings = useMemo(() => readTimings(entries ?? []), [entries]);
   const first = activities[0].day, last = activities[activities.length - 1].day;
 
   /** The chart starts with the first activity: the time before it was not logged, so an empty stretch would look like sitting still. */
@@ -116,7 +107,7 @@ function Sessions({ activities, days, timings }: ListProps) {
             title={activityName(item.type)}
             detail={formatSpan(days, { from: item.day, to: item.day })}
             value={`${isAssumed(item, timings) ? 'about ' : ''}${formatMinutes(item.minutes)}`}
-            valueDetail={[item.km > 0 && kilometres(item.km), item.calories > 0 && `about ${formatNumber(item.calories)} kcal`].filter(Boolean).join(' | ')}
+            valueDetail={[item.km > 0 && kilometres(item.km), formatEstimate(item.calories)].filter(Boolean).join(' | ')}
           />
         )}
       </RowList>

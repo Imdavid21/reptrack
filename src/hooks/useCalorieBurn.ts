@@ -183,7 +183,7 @@ export function useManualBurns(days: number = 30) {
 
   const deleteBurn = useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.from('calorie_burns').delete().eq('id', id); if (error) throw error; }, onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['manual-burns'] }); queryClient.invalidateQueries({ queryKey: ['calorie-burns'] }); queryClient.invalidateQueries({ queryKey: ['calorie-history'] }); queryClient.invalidateQueries({ queryKey: ['dailyBurns'] }); queryClient.invalidateQueries({ queryKey: ['energy-model-v3-inputs'] }); } });
   const updateBurn = useMutation({
-    mutationFn: async (input: { id: string; activity_type: string; duration_minutes: number; distance_km: number | null; calories: number; met_estimate?: number; effective_weight_kg?: number; confidence?: 'low' | 'medium' | 'high'; energy_model_version?: number; calculation_inputs?: Record<string, unknown>; }) => {
+    mutationFn: async (input: { id: string; activity_type: string; duration_minutes: number; distance_km: number | null; calories: number; intensity_band?: string; intensity_source?: string; met_estimate?: number; effective_weight_kg?: number; confidence?: 'low' | 'medium' | 'high'; energy_model_version?: number; calculation_inputs?: Record<string, unknown>; }) => {
       const { id, ...fields } = input;
       const { error } = await supabase.from('calorie_burns').update(fields as never).eq('id', id);
       if (error) throw error;

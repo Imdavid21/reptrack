@@ -1,18 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { ActivityEditor } from '@/components/dataroom/ActivityEditor';
 import { DataroomPage } from '@/components/dataroom/DataroomPage';
 import { LoadError, PageSkeleton } from '@/components/dataroom/DataroomStates';
 import { HistoryDay, HistoryEntry } from '@/components/dataroom/HistoryDay';
 import { MetricEditor } from '@/components/dataroom/MetricEditor';
 import { RowList } from '@/components/dataroom/Rows';
 import { Segmented } from '@/components/dataroom/Segmented';
-import { EditActivityDialog } from '@/components/health/EditActivityDialog';
 import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
+import { useActivityEntries } from '@/hooks/useActivityEntries';
 import { useAuth } from '@/hooks/useAuth';
-import { useManualBurns } from '@/hooks/useCalorieBurn';
 import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
 import { supabase } from '@/integrations/supabase/client';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
@@ -48,6 +48,8 @@ function Log({ timeline, workouts }: { timeline: BodyTimeline; workouts: Workout
   // The frame of the page can be ready before the workouts are, when it is still too short to be scrolled.
   useKeptPlace(true);
 
+  // Loaded ahead of time for the activity editor.
+  useActivityEntries();
   const [editor, setEditor] = useState<{ edit: Edit; open: boolean } | null>(null);
   const keepFocus = useFocusReturn(editor?.open ?? false);
   const onEdit = (edit: Edit) => { keepFocus(); setEditor({ edit, open: true }); };
@@ -74,7 +76,7 @@ function Log({ timeline, workouts }: { timeline: BodyTimeline; workouts: Workout
           </MonthSection>
         );
       })}
-      {editor && <Editor {...editor} onClose={onClose} />}
+      {editor && <Editor {...editor} timeline={timeline} onClose={onClose} />}
     </div>
   );
 }
@@ -102,31 +104,10 @@ function MonthSection({ month, open, onToggle, children }: { month: Month; open:
   );
 }
 
-function Editor({ edit, open, onClose }: { edit: Edit; open: boolean; onClose: () => void }) {
-  if (edit.what === 'activity') return <ActivityEditor edit={edit} open={open} onClose={onClose} />;
+function Editor({ edit, timeline, open, onClose }: { edit: Edit; timeline: BodyTimeline; open: boolean; onClose: () => void }) {
+  if (edit.what === 'activity') return <ActivityEditor activity={edit.activity} timeline={timeline} open={open} onClose={onClose} />;
   if (edit.what === 'measurements') return <MeasurementsSheet date={edit.date} open={open} onOpenChange={onClose} />;
   return <MetricEditor {...edit} open={open} onClose={onClose} />;
-}
-
-function ActivityEditor({ edit: { date, activity }, open, onClose }: { edit: Extract<Edit, { what: 'activity' }>; open: boolean; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const { updateBurn, deleteBurn } = useManualBurns(1);
-  const burn = useMemo(() => ({
-    id: activity.id, date, source: 'manual', activity_type: activity.type, calories: activity.calories,
-    duration_minutes: activity.minutes || null, distance_km: activity.km || null,
-  }), [activity, date]);
-  const store = async (write: () => Promise<unknown>) => {
-    try {
-      // Without a connection the request would wait and say nothing.
-      if (!navigator.onLine) throw new Error('offline');
-      await write();
-    } catch {
-      throw new Error('The activity was not saved. Check your connection and try again.');
-    }
-    // The dialog closes on the corrected list, not on the one from before.
-    await queryClient.invalidateQueries({ queryKey: ['manual-burns'] }, { cancelRefetch: false });
-  };
-  return <EditActivityDialog burn={open ? burn : null} onClose={onClose} onSave={input => store(() => updateBurn.mutateAsync(input))} onDelete={id => store(() => deleteBurn.mutateAsync(id))} />;
 }
 
 /** After an editor closes, the keyboard goes on at the row it was opened from, or around it when that row is gone. */

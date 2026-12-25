@@ -1,6 +1,6 @@
 /** Walks, rides, runs and other activity outside the gym. */
 import type { BodyTimeline, LoggedActivity } from '@/lib/avatar/timeline';
-import { capitalise, formatFixed, plural } from './format';
+import { capitalise, formatFixed, formatNumber, plural } from './format';
 import { comparedWith, spanDays, sumIn, type Span } from './ranges';
 
 export interface Weekly {
@@ -64,14 +64,15 @@ export function activityEnergy({ activities, days }: BodyTimeline): Float64Array
   return calories;
 }
 
-export interface TimingRow { id: string; intensity_source: string | null; calculation_inputs: unknown }
+/** How an activity was entered, next to what the timeline holds. */
+export interface EntryRow { id: string; intensity_band: string | null; intensity_source: string | null; calculation_inputs: unknown }
 export type Timing = 'entered' | 'assumed';
 
 /**
  * Where the minutes of each activity come from. When only a distance is entered, the app fills in the time at a usual
  * pace. Older entries do not say which it was and are missing from the result.
  */
-export function readTimings(rows: TimingRow[]): Map<string, Timing> {
+export function readTimings(rows: Omit<EntryRow, 'intensity_band'>[]): Map<string, Timing> {
   return new Map(rows.flatMap(row => {
     // Editing an activity updates its inputs only.
     const source = (row.calculation_inputs as { paceSource?: string } | null)?.paceSource ?? row.intensity_source;
@@ -111,6 +112,9 @@ export function describeSpeed(type: string, speed: number): string {
   const seconds = Math.round(3600 / speed);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min/km`;
 }
+
+/** "about 525 kcal", or nothing when there is no estimate */
+export const formatEstimate = (kcal: number | null) => (Math.round(kcal ?? 0) ? `about ${formatNumber(Math.round(kcal))} kcal` : undefined);
 
 /** "Walking" */
 export const activityName = (type: string) => capitalise(type.toLowerCase().replace(/_/g, ' ')) || 'Activity';

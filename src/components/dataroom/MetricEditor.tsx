@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useDailyMetrics } from '@/hooks/useDailyMetrics';
-import { formatDay, formatFullDay } from '@/lib/dataroom/format';
-import { dayLabel, readSleep, readWeight, splitHours, WEIGHT_KG } from '@/lib/dataroom/history';
+import { formatDay } from '@/lib/dataroom/format';
+import { onDay, readSleep, readWeight, splitHours, WEIGHT_KG } from '@/lib/dataroom/history';
 import { localDateKey, parseDateKey } from '@/lib/dateKey';
 import { toast } from '@/lib/toast';
 
@@ -16,12 +16,6 @@ interface MetricEditorProps {
   value: number | null;
   open: boolean;
   onClose: () => void;
-}
-
-/** "today", "on Thu, Dec 24", and with the year when it is another one */
-function onDay(date: string): string {
-  const today = localDateKey();
-  return date === today ? 'today' : `on ${date.slice(0, 4) === today.slice(0, 4) ? dayLabel(date) : formatFullDay(date)}`;
 }
 
 /** Corrects, adds or removes the weight or the sleep of a day. */
