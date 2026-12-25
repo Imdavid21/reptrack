@@ -60,7 +60,7 @@ export const setRows = (userId: string) => queryOptions({
  */
 export function useBodyTimeline() {
   const { user } = useAuth();
-  const { preferences, isLoading: preferencesLoading, error: preferencesError, refetch: refetchPreferences } = useUserPreferences();
+  const { preferences, error: preferencesError, refetch: refetchPreferences } = useUserPreferences();
   const userId = user?.id ?? '';
   const options = { ...kept, enabled: !!user };
 
@@ -113,12 +113,16 @@ export function useBodyTimeline() {
   }, [today, preferences, metrics.data, workouts.data, sets.data, activities.data, meals.data, water.data, checkins.data]);
 
   const goals = useMemo(() => readGoals(preferences), [preferences]);
+  const pending = queries.filter(query => query.isPending);
+  const isOffline = pending.some(query => query.fetchStatus === 'paused');
   return {
     /** Null while loading, and also when nothing has been logged yet. */
     timeline,
     goals,
-    isLoading: preferencesLoading || queries.some(query => query.isLoading),
-    error: preferencesError ?? queries.find(query => query.error)?.error ?? null,
+    /** True from the first moment on. A query that has not started yet must not pass for an empty log. */
+    isLoading: (!preferences && !preferencesError) || pending.length > 0,
+    /** A log that was loaded once stays on screen when loading it again fails. */
+    error: timeline ? null : preferencesError ?? queries.find(query => query.error)?.error ?? (isOffline ? new Error('Offline') : null),
     refetch: () => Promise.all([refetchPreferences(), ...queries.map(query => query.refetch())]),
   };
 }

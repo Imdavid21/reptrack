@@ -10,7 +10,7 @@ import { parseDateKey } from '@/lib/dateKey';
 import { fullDays } from './energy';
 import { formatNumber } from './format';
 import type { Goals } from './goals';
-import { daysWith } from './ranges';
+import { daysWith, median } from './ranges';
 
 /** Strength as a share of the usual, kg gained over a week, kcal a day, or hours of sleep. */
 export type Outcome = 'lifts' | 'weight' | 'food' | 'sleep';
@@ -74,11 +74,6 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const average = (values: number[]) => sum(values) / values.length;
 const fromAverage = (values: number[]) => values.map(value => value - average(values));
 const squares = (values: number[]) => sum(values.map(value => value ** 2));
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b), half = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
-}
 
 /** A value on the day it belongs to, or on the Monday of its week. */
 interface Dated { day: number; value: number }

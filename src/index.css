@@ -328,7 +328,8 @@
 
   /* iOS safe area support */
   body {
-    padding-top: env(safe-area-inset-top);
+    /* The bar shown while offline or syncing sets its height, which includes the safe area. */
+    padding-top: max(env(safe-area-inset-top), var(--banner-height, 0px));
     /* The fixed tab bar owns the bottom safe area. Padding the body as well
        creates a false gap and makes the navigation look like it is floating. */
     padding-bottom: 0;

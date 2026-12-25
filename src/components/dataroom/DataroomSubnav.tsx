@@ -26,8 +26,9 @@ export function DataroomSubnav() {
   }, [pathname]);
 
   return (
-    // Once stuck to the top, the bar also covers the strip behind the phone's status bar.
-    <nav aria-label="Dataroom sections" className="sticky top-0 z-30 -mx-4 mb-5 mt-[calc(-1*env(safe-area-inset-top))] border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur sm:-mx-5 md:-mx-6">
+    // The page's own padding, which holds the phone's status bar, counts towards the sticky offset. Taking it off lets the
+    // bar cover the strip behind the status bar once it is stuck.
+    <nav aria-label="Dataroom sections" className="sticky top-[calc(-1*env(safe-area-inset-top))] z-30 -mx-4 mb-5 mt-[calc(-1*env(safe-area-inset-top))] border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur sm:-mx-5 md:-mx-6">
       <div ref={rail} className="relative mx-auto flex max-w-[1064px] overflow-x-auto overscroll-x-contain px-1.5 [mask-image:linear-gradient(to_right,transparent,black_20px,black_calc(100%-36px),transparent)] [scrollbar-width:none] sm:px-2.5 md:px-3.5 lg:justify-between lg:px-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden">
         {SECTIONS.map(({ label, path }) => (
           <NavLink

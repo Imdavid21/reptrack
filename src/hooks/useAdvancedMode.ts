@@ -44,7 +44,7 @@ export function useAdvancedMode() {
     onSuccess: data => queryClient.setQueryData(key, data),
   });
 
-  return { settings: settingsQuery.data ?? DEFAULT_SETTINGS, isLoading: settingsQuery.isLoading, error: settingsQuery.error, save, setEnabled: (enabled: boolean) => save.mutateAsync({ enabled }) };
+  return { settings: settingsQuery.data ?? DEFAULT_SETTINGS, isLoading: settingsQuery.isPending, error: settingsQuery.error, save, setEnabled: (enabled: boolean) => save.mutateAsync({ enabled }) };
 }
 
 export function useAdvancedLabData(enabled = true) {
@@ -125,7 +125,7 @@ export function useAdvancedLabData(enabled = true) {
 
   return {
     gyms: gyms.data ?? [], blocks: blocks.data ?? [], experiments: experiments.data ?? [],
-    isLoading: gyms.isLoading || blocks.isLoading || experiments.isLoading,
+    isLoading: gyms.isPending || blocks.isPending || experiments.isPending,
     error: gyms.error || blocks.error || experiments.error || null,
     saveGym, saveBlock, saveExperiment,
   };

@@ -34,6 +34,11 @@ export function sumIn(values: ArrayLike<number>, { from, to }: Span): number {
   return total;
 }
 
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b), half = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+}
+
 /** Days in the span with at least one record. */
 export function daysWith(counts: ArrayLike<number>, { from, to }: Span): number {
   let days = 0;

@@ -145,13 +145,6 @@ export function sessionVolumePlan(plannedSets: number, modifier: number, overrid
   return { plannedSets, modifier: effective, targetSets: Math.max(1, Math.round(plannedSets * effective)) };
 }
 
-export function exerciseWhy(name: string, specialization: string[] = []) {
-  const part = getBodyPart(name);
-  if (specialization.some(item => item.toLowerCase() === part.toLowerCase())) return `${part} priority`;
-  if (/bench|press|squat|deadlift|row|pull.?up|pulldown/i.test(name)) return `${part} compound`;
-  return `${part} volume`;
-}
-
 export function sessionQuality(input: { completedSets: number; plannedSets: number; progressionWins: number; regressions: number; painFlags?: number; durationMinutes?: number | null }) {
   const completion = input.plannedSets ? input.completedSets / input.plannedSets : 0;
   const flags: string[] = [];

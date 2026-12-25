@@ -1,14 +1,27 @@
+import { useLayoutEffect, useRef } from 'react';
 import { WifiOff, RefreshCw, CloudOff } from 'lucide-react';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { cn } from '@/lib/utils';
 
 export function OfflineBanner() {
   const { isOnline, pendingCount, isSyncing, processQueue } = useOfflineSync();
+  const bar = useRef<HTMLDivElement>(null);
+  const isShown = !isOnline || pendingCount > 0 || isSyncing;
 
-  if (isOnline && pendingCount === 0 && !isSyncing) return null;
+  // Pages start below the bar, so it never covers a back button or the Dataroom tabs.
+  useLayoutEffect(() => {
+    if (!isShown || !bar.current) return;
+    const page = document.documentElement;
+    const observer = new ResizeObserver(() => page.style.setProperty('--banner-height', `${bar.current?.offsetHeight ?? 0}px`));
+    observer.observe(bar.current);
+    return () => { observer.disconnect(); page.style.removeProperty('--banner-height'); };
+  }, [isShown]);
+
+  if (!isShown) return null;
 
   return (
     <div
+      ref={bar}
       role="status"
       aria-live="polite"
       className={cn(
@@ -18,7 +31,7 @@ export function OfflineBanner() {
     >
       {!isOnline ? <>
         <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>Offline. Active workout state stays on this device{pendingCount > 0 ? ` · ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'} waiting to sync` : ''}.</span>
+        <span>Offline. Active workout state stays on this device{pendingCount > 0 ? ` | ${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'} waiting to sync` : ''}.</span>
       </> : isSyncing ? <>
         <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         <span>Syncing {pendingCount} pending {pendingCount === 1 ? 'change' : 'changes'}…</span>

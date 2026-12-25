@@ -7,6 +7,7 @@ import { parseRepRange, suggestProgression } from '@/lib/progression';
 import { formatNumber, plural } from './format';
 import { findLift, formatHold, liftSessions } from './lifts';
 import { formatDate } from './periods';
+import { median } from './ranges';
 
 export interface PlanSettings { specializationMuscles: string[]; sessionVolumeModifier: number }
 
@@ -26,18 +27,21 @@ export const MOST_FOCUS_MUSCLES = 4;
 export const toggleFocus = (muscles: string[], muscle: string) =>
   (muscles.includes(muscle) ? muscles.filter(item => item !== muscle) : [...muscles, muscle].slice(-MOST_FOCUS_MUSCLES));
 
-/** Sets of an exercise under the settings, counted the way the plan before a workout counts them. */
-export function setsFor({ name, phase, sets }: PrescriptionExercise, { specializationMuscles, sessionVolumeModifier }: PlanSettings): number {
-  const isFocus = specializationMuscles.some(muscle => muscle.toLowerCase() === getBodyPart(name).toLowerCase());
-  const fewest = phase === 'primary' || phase === 'compound' ? 2 : 1;
-  return Math.max(fewest, sessionVolumePlan(sets, sessionVolumeModifier).targetSets + (isFocus ? 1 : 0));
+const fewestSets = ({ phase }: PrescriptionExercise) => (phase === 'primary' || phase === 'compound' ? 2 : 1);
+
+/** Sets of an exercise under the settings. */
+export function setsFor(exercise: PrescriptionExercise, { specializationMuscles, sessionVolumeModifier }: PlanSettings): number {
+  const isFocus = specializationMuscles.some(muscle => muscle.toLowerCase() === getBodyPart(exercise.name).toLowerCase());
+  return Math.max(fewestSets(exercise), sessionVolumePlan(exercise.sets, sessionVolumeModifier).targetSets + (isFocus ? 1 : 0));
 }
 
 export interface NextLift {
   name: string;
   /** What to go for: "30 kg", "+2.5 kg", "21 reps" or "50 s". Null for a lift that was never done. */
   goal: string | null;
-  /** "4 × 8-12", or "3 sets" when the goal is the reps themselves. */
+  /** The weight in it. 0 when the goal is something else. */
+  load: number;
+  /** "4 × 8–12", or "3 sets" when the goal is the reps themselves. */
   sets: string;
   /** "8 reps on Dec 18, aim for 12" */
   reason: string;
@@ -56,44 +60,92 @@ export interface NextWorkout {
 const WORKING_PHASES: Phase[] = ['primary', 'compound', 'specialization', 'accessory', 'core'];
 export const workingExercises = (key: SessionKey) => PPL_PROGRAM[key].exercises.filter(({ phase }) => WORKING_PHASES.includes(phase));
 
+export interface PlannedExercise { exercise: PrescriptionExercise; sets: number }
+
+/** The exercises of a session with their sets under the settings. */
+export const planSession = (key: SessionKey, settings: PlanSettings): PlannedExercise[] => workingExercises(key).map(exercise => ({ exercise, sets: setsFor(exercise, settings) }));
+export const countSets = (plan: { sets: number }[]) => plan.reduce((sum, { sets }) => sum + sets, 0);
+
 export function nextWorkout(timeline: BodyTimeline, next: SessionKey, settings: PlanSettings): NextWorkout {
   const key = next === 'recovery' ? nextSession(next) : next;
-  const exercises = workingExercises(key).map(exercise => ({ exercise, planned: setsFor(exercise, settings) }));
+  const plan = planSession(key, settings);
   return {
     name: PPL_PROGRAM[key].name,
     after: key === next ? null : PPL_PROGRAM[next].name,
-    sets: exercises.reduce((sum, { planned }) => sum + planned, 0),
-    programmeSets: exercises.reduce((sum, { exercise }) => sum + exercise.sets, 0),
-    lifts: exercises.map(({ exercise, planned }) => nextLift(timeline, exercise, planned)),
+    sets: countSets(plan),
+    programmeSets: countSets(workingExercises(key)),
+    lifts: plan.map(item => nextLift(timeline, item)),
   };
 }
 
+const RECENT_WORKOUTS = 20;
+
+/** Minutes a set takes with warm-up and rest, judged by the last workouts that have a time. Null when fewer than three do. */
+export function minutesPerSet({ workouts, trainingMinutes, domains: { training } }: BodyTimeline): number | null {
+  const untimed = new Set(workouts.filter(({ minutes }) => !minutes).map(({ day }) => day));
+  const timed = [...new Set(workouts.map(({ day }) => day))].filter(day => !untimed.has(day) && training.counts[day]).slice(-RECENT_WORKOUTS);
+  return timed.length < 3 ? null : median(timed.map(day => trainingMinutes[day] / training.counts[day]));
+}
+
+/** The part of a plan that fits in so many sets. Every exercise gets shorter first, then the last ones go, so the main lifts stay. */
+export function shortenPlan(plan: PlannedExercise[], most: number): PlannedExercise[] {
+  const sets = plan.map(item => item.sets);
+  let over = countSets(plan) - most, kept = plan.length;
+  for (; over > 0; over--) {
+    const spare = plan.map(({ exercise }, i) => sets[i] - fewestSets(exercise)), highest = Math.max(...spare);
+    if (highest <= 0) break;
+    sets[spare.lastIndexOf(highest)]--;
+  }
+  while (over > 0 && kept > 1) over -= sets[--kept];
+  return plan.slice(0, kept).map(({ exercise }, i) => ({ exercise, sets: sets[i] }));
+}
+
+/** How long a workout may be. The times count sets at the person's own pace. */
+export const LENGTHS = [
+  { value: '30', label: '30 min' },
+  { value: '45', label: '45 min' },
+  { value: '60', label: '1 h' },
+  { value: 'full', label: 'Full' },
+  { value: 'extra', label: 'Extra', name: 'Extra, one more set in each exercise' },
+] as const;
+export type Length = (typeof LENGTHS)[number]['value'];
+
+export function planOfLength(plan: PlannedExercise[], length: Length, pace: number): PlannedExercise[] {
+  if (length === 'full') return plan;
+  if (length === 'extra') return plan.map(item => ({ ...item, sets: item.sets + 1 }));
+  return shortenPlan(plan, Math.floor(Number(length) / pace));
+}
+
+const sideOf = (range: string) => (range.endsWith('/side') ? ' a side' : '');
+/** "4 × 8–12", "2 × 30–45 s a side" */
+export const describePlanned = ({ exercise: { reps }, sets }: PlannedExercise) => `${sets} × ${reps.replace('-', '–').replace(' sec', ' s').replace('/side', sideOf(reps))}`;
+
 const LONGER_HOLD_S = 5, FIRST_LOAD_KG = 2.5;
 
-function nextLift(timeline: BodyTimeline, { name, reps: range }: PrescriptionExercise, planned: number): NextLift {
-  const side = range.endsWith('/side') ? ' a side' : '';
-  const inRange = `${planned} × ${range.replace(' sec', ' s').replace('/side', side)}`, onlySets = `${plural(planned, 'set')}${side}`;
+export function nextLift(timeline: BodyTimeline, item: PlannedExercise): NextLift {
+  const { exercise: { name, reps: range }, sets: planned } = item;
+  const inRange = describePlanned(item), onlySets = `${plural(planned, 'set')}${sideOf(range)}`;
   const lift = findLift(timeline, name);
   const sessions = lift ? liftSessions(lift) : [];
   // Without a typed weight there is nothing to add to, so the last session that has one counts.
   const last = sessions.filter(session => session.sets.some(set => set.weight > 0)).at(-1) ?? sessions.at(-1);
-  if (!lift || !last) return { name, goal: null, sets: inRange, reason: 'First time, start easy' };
+  if (!lift || !last) return { name, goal: null, load: 0, sets: inRange, reason: 'First time, start easy' };
 
   const target = `${planned}x${range}`, { low, high } = parseRepRange(target);
   const loaded = last.sets.filter(set => set.weight > 0);
   const { weight, reps } = decidingSet(loaded.length ? loaded : last.sets, low) ?? last.best;
   const day = formatDate(timeline.days[last.day], timeline.days[timeline.days.length - 1]);
 
-  if (lift.kind === 'timed') return { name, goal: formatHold(last.best.reps + LONGER_HOLD_S), sets: onlySets, reason: `${formatHold(last.best.reps)} on ${day}, hold ${LONGER_HOLD_S} s longer` };
+  if (lift.kind === 'timed') return { name, goal: formatHold(last.best.reps + LONGER_HOLD_S), load: 0, sets: onlySets, reason: `${formatHold(last.best.reps)} on ${day}, hold ${LONGER_HOLD_S} s longer` };
 
-  if (lift.kind === 'added' && !loaded.length && last.sets.every(set => set.reps >= high)) return { name, goal: `+${FIRST_LOAD_KG} kg`, sets: inRange, reason: `${plural(reps, 'rep')} without weight on ${day}` };
+  if (lift.kind === 'added' && !loaded.length && last.sets.every(set => set.reps >= high)) return { name, goal: `+${FIRST_LOAD_KG} kg`, load: FIRST_LOAD_KG, sets: inRange, reason: `${plural(reps, 'rep')} without weight on ${day}` };
 
   const did = `${plural(reps, 'rep')} on ${day}`;
   const rule = suggestProgression(name, target, { weight, reps });
-  if (!weight) return { name, goal: plural(Number(rule.reps), 'rep'), sets: onlySets, reason: `${did}, ${Number(rule.reps) === reps + 1 ? 'one more' : `aim for ${rule.reps}`}` };
+  if (!weight) return { name, goal: plural(Number(rule.reps), 'rep'), load: 0, sets: onlySets, reason: `${did}, ${Number(rule.reps) === reps + 1 ? 'one more' : `aim for ${rule.reps}`}` };
   const next = Number.parseFloat(rule.weight);
   return {
-    name, sets: inRange,
+    name, sets: inRange, load: next,
     goal: `${lift.kind === 'added' ? '+' : ''}${formatNumber(next, 2)} kg`,
     reason: `${did}, ${next > weight ? `add ${formatNumber(next - weight, 1)} kg` : `aim for ${reps < low ? `at least ${low}` : high}`}`,
   };
