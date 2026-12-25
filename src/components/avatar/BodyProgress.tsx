@@ -150,7 +150,7 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
         )}
       </MuscleGrid>
     );
-  }, [timeline, layer, listDate, selected, showFigure]);
+  }, [timeline, layer, listDate, selected, setSelected, showFigure]);
   const reading = selected && readLayer(timeline, layer, selected, date);
   const legend = LAYERS.find(item => item.key === layer)?.legend(timeline);
   const dateLabel = towardGoal > 0.5 ? 'Goal' : formatFullDay(days[date]);
