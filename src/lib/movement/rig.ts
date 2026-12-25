@@ -4,7 +4,7 @@ import type { Vec } from './math';
 
 export type Side = 'L' | 'R';
 type Centre = 'pelvis' | 'lumbar' | 'thorax' | 'chest' | 'neck' | 'head';
-type Limb = 'clavicle' | 'shoulder' | 'upperArm' | 'forearm' | 'forearmEnd' | 'hand' | 'hip' | 'thigh' | 'shin' | 'foot' | 'toes';
+export type Limb = 'clavicle' | 'shoulder' | 'upperArm' | 'forearm' | 'forearmEnd' | 'hand' | 'hip' | 'thigh' | 'shin' | 'foot' | 'toes';
 export type Bone = Centre | `${Limb}.${Side}`;
 export type HandShape = 'relaxed' | 'grip' | 'flat';
 

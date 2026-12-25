@@ -8,8 +8,10 @@ import type { Movement } from './families';
 import { outlineOf } from './framing';
 import { length, sub } from './math';
 import { decodeRig } from './rig';
+import { isDrawn, muscleFill, workedMuscles } from './muscles';
 import { SIDES, Skeleton } from './skeleton';
 import { cycleSeconds, progressAt } from './timing';
+import { bestView } from './viewpoint';
 
 const unpack = (name: string) => { const data = gunzipSync(readFileSync(`src/assets/avatar/${name}.bin`)); return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer; };
 const cage = decodeBody(unpack('body'));
@@ -70,6 +72,38 @@ describe.each(movements)('%s', (_, movement) => {
     }
     expect(movement.cues).toHaveLength(2);
     expect(outlineOf(body, movement).length).toBeGreaterThan(20);
+  });
+});
+
+describe('the muscles', () => {
+  it('are known for every movement, each named once', () => {
+    for (const [name] of movements) {
+      const worked = workedMuscles(name), all = [...worked?.main ?? [], ...worked?.assisting ?? []];
+      expect(worked?.main.length, name).toBeGreaterThan(0);
+      expect(new Set(all).size, name).toBe(all.length);
+    }
+  });
+  it('fit the kind of exercise', () => {
+    const main = (name: string) => workedMuscles(name)?.main;
+    expect(main('Machine Chest Press')).toEqual(['Mid Chest']);
+    expect(main('Smith Machine Incline Press')).toEqual(['Upper Chest']);
+    expect(main('Machine Dip')).toContain('Lower Chest');
+    expect(main('Cable Kickback')).toEqual(['Glutes']);
+    expect(main('Tricep Kickback')).toEqual(['Triceps']);
+    expect(main('Reverse Nordic')).toEqual(['Quads']);
+    expect(main('Machine Row')).toContain('Lats');
+    expect(main('Knitting')).toBeUndefined();
+  });
+  it('are coloured more strongly the more they work', () => {
+    const fill = muscleFill(workedMuscles('Lat Pulldown')).filter(Boolean);
+    expect(new Set(fill).size).toBe(2);
+    expect(muscleFill(null).every(value => value === 0)).toBe(true);
+  });
+  it('decide the side the figure is seen from', () => {
+    const view = (name: string) => bestView(body, findMovement(name)!, workedMuscles(name)).view;
+    for (const name of ['Lat Pulldown', 'Barbell Row', 'Romanian Deadlift', 'Standing Calf Raise']) expect(view(name), name).toBeGreaterThan(90);
+    for (const name of ['Barbell Curl', 'Pec Deck', 'Barbell Squat']) expect(view(name), name).toBeLessThan(90);
+    expect(isDrawn('Shins')).toBe(false);
   });
 });
 

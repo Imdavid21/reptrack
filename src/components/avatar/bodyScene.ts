@@ -3,6 +3,7 @@
  *
  * Every line on the body is a horizontal slice through it. Lines thicken over a muscle by the amount given in
  * `setInk`, so the drawing stays black and white and the light on the body never gets mistaken for data.
+ * Where the question is which muscles worked, `setFilled` colours them as well.
  *
  * Plain WebGL2: the stage is three meshes with their own shaders, which does not justify a 3D library in the download.
  */
@@ -26,7 +27,8 @@ const RING_OUTER = RING_INNER + RING_REACH + 0.55;
 const FIELD_OF_VIEW = 20 * Math.PI / 180;
 const ELEVATION = 10 * Math.PI / 180;
 
-export interface SceneTheme { paper: string; ink: string; dark: boolean }
+/** `muscle` is the colour of worked muscles, where a scene fills them. */
+export interface SceneTheme { paper: string; ink: string; muscle: string; dark: boolean }
 export interface RingDays {
   /** One value per day of the timeline, 0 (nothing logged) to 255. */
   values: Uint8Array;
@@ -68,6 +70,9 @@ uniform int uSelected;
 uniform float uDark;
 uniform float uSlices;
 uniform float uHair;
+/** Above zero, muscles with ink are filled as well as engraved. */
+uniform float uFill;
+uniform vec3 uFillColor;
 uniform vec3 uPaper;
 uniform vec3 uInkColor;
 ${slots.map(i => `in vec4 vField${i};`).join('\n')}
@@ -127,7 +132,13 @@ void main() {
 
   vec3 body = mix(vec3(skin), skin * uPaper * 1.02, 0.5);
   vec3 drawn = uDark > 0.5 ? uInkColor * (0.72 + 0.28 * light) : uInkColor + 0.10 * light;
-  color = vec4(mix(body, drawn, clamp(line, 0.0, 1.0)), 1.0);
+  vec3 engraved = mix(body, drawn, clamp(line, 0.0, 1.0));
+  float inside = best - second, insidePixel = max(1e-4, fwidth(inside));
+  float filled = uFill * step(0.01, ink) * smoothstep(0.0, insidePixel * 1.5, inside) * mix(0.1, 1.0, ink);
+  // The fill keeps the light and faint skin lines, so the muscle still has its form.
+  vec3 fillColor = uFillColor * (0.42 + 0.72 * light) + 0.10 * shine;
+  fillColor = mix(fillColor, fillColor * 0.72,  (1.0 - smoothstep(slicePixel * uHair - slicePixel, slicePixel * uHair + slicePixel, abs(fract(slice) - 0.5) * 2.0)));
+  color = vec4(mix(engraved, fillColor, filled), 1.0);
 }`;
 
 /**
@@ -296,7 +307,8 @@ export class BodyScene {
   private ghostOpacity = 0;
   private ink = new Float32Array(REGION_COUNT);
   private selected = -1;
-  private theme = { paper: [1, 1, 1] as number[], ink: [0, 0, 0] as number[], dark: false };
+  private filled = false;
+  private theme = { paper: [1, 1, 1] as number[], ink: [0, 0, 0] as number[], muscle: [1, 0, 0] as number[], dark: false };
   private ring: RingDays = { values: new Uint8Array(0), monthStarts: new Uint8Array(0) };
   private day = 0;
   private yaw = 0;
@@ -446,7 +458,9 @@ export class BodyScene {
 
   setSelected(region: BodyRegion | null) { this.selected = region ? BODY_REGIONS.indexOf(region) : -1; }
 
-  setTheme({ paper, ink, dark }: SceneTheme) { this.theme = { paper: parseColor(paper), ink: parseColor(ink), dark }; }
+  /** Fills muscles with colour. Without it they are engraved in black and white, as on the overview. */
+  setFilled(filled: boolean) { this.filled = filled; }
+  setTheme({ paper, ink, muscle, dark }: SceneTheme) { this.theme = { paper: parseColor(paper), ink: parseColor(ink), muscle: parseColor(muscle), dark }; }
 
   setRing(ring: RingDays) {
     this.ring = ring;
@@ -584,6 +598,8 @@ export class BodyScene {
     gl.uniform1fv(body['uInk[0]'], this.ink);
     gl.uniform1i(body.uSelected, this.selected);
     gl.uniform1f(body.uDark, theme.dark ? 1 : 0);
+    gl.uniform1f(body.uFill, this.filled ? 1 : 0);
+    gl.uniform3fv(body.uFillColor, theme.muscle);
     gl.uniform1f(body.uSlices, this.slices);
     gl.uniform3fv(body.uPaper, theme.paper);
     gl.enable(gl.STENCIL_TEST);

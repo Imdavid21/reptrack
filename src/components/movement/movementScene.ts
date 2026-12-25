@@ -124,7 +124,7 @@ export class MovementScene {
   private gear: Part[] = [];
   private outline: Vec[] = [];
   private ink = new Float32Array(17);
-  private theme = { paper: [1, 1, 1] as number[], ink: [0, 0, 0] as number[], dark: false };
+  private theme = { paper: [1, 1, 1] as number[], ink: [0, 0, 0] as number[], muscle: [1, 0, 0] as number[], dark: false };
   private yaw = 0;
   private elevation = 0.2;
   private width = 1;
@@ -220,7 +220,7 @@ export class MovementScene {
   /** Points that have to stay in view, from the whole movement. */
   setOutline(points: Vec[]) { this.outline = points; }
   setInk(ink: ArrayLike<number>) { this.ink.set(ink); }
-  setTheme({ paper, ink, dark }: SceneTheme) { this.theme = { paper: parseColor(paper), ink: parseColor(ink), dark }; }
+  setTheme({ paper, ink, muscle, dark }: SceneTheme) { this.theme = { paper: parseColor(paper), ink: parseColor(ink), muscle: parseColor(muscle), dark }; }
   setView(yaw: number, elevation: number) { this.yaw = yaw; this.elevation = elevation; }
 
   setSize(width: number, height: number, pixelRatio: number) {
@@ -298,6 +298,8 @@ export class MovementScene {
       if (!shadow) {
         gl.uniform1fv(uniforms['uInk[0]'], this.ink);
         gl.uniform1i(uniforms.uSelected, -1);
+        gl.uniform1f(uniforms.uFill, 1);
+        gl.uniform3fv(uniforms.uFillColor, theme.muscle);
         gl.uniform1f(uniforms.uDark, theme.dark ? 1 : 0);
         gl.uniform1f(uniforms.uSlices, this.slices);
         gl.uniform1f(uniforms.uHair, Math.max(0.62, this.pixelRatio * 0.36));

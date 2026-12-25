@@ -6,9 +6,11 @@ import { definitionFor, NO_OFFSETS, type BodyModel, type ShapeParams } from '@/l
 import { createShapeTrack } from '@/lib/avatar/shapeTrack';
 import type { Movement } from '@/lib/movement/families';
 import { outlineOf } from '@/lib/movement/framing';
+import { isDrawn, muscleFill, workedMuscles, type Muscle } from '@/lib/movement/muscles';
 import type { Skeleton } from '@/lib/movement/skeleton';
 import { progressAt } from '@/lib/movement/timing';
-import { sessionInk, trainedMuscles } from '@/lib/sessionMuscles';
+import { bestView } from '@/lib/movement/viewpoint';
+import { sentenceCase } from '@/lib/dataroom/format';
 import { MovementScene } from './movementScene';
 import { useSkeleton } from './useSkeleton';
 
@@ -56,13 +58,13 @@ function Stage({ exercise, movement, model, skeleton, onUnsupported }: StageProp
   const [playing, setPlaying] = useState(!useReducedMotion());
   const [visible, setVisible] = useState(true);
   const seconds = useRef(0);
-  const yaw = useRef(-movement.view * RADIANS);
   const drag = useRef<{ x: number; yaw: number } | null>(null);
   const giveUp = useRef(onUnsupported);
-  const above = (movement.above ?? 11) * RADIANS;
 
   const shape = useMemo(() => (timeline ? createShapeTrack(model, timeline).shapeAt(timeline.days.length - 1) : AVERAGE), [model, timeline]);
-  const ink = useMemo(() => sessionInk(trainedMuscles([{ name: exercise, sets: [1] }])), [exercise]);
+  const worked = useMemo(() => workedMuscles(exercise), [exercise]);
+  const start = useMemo(() => bestView(skeleton, movement, worked), [skeleton, movement, worked]);
+  const yaw = useRef(-start.view * RADIANS), above = start.above * RADIANS;
 
   // The canvas is made here rather than in the markup: a disposed WebGL context cannot be reused, and React may mount twice.
   useEffect(() => {
@@ -86,7 +88,7 @@ function Stage({ exercise, movement, model, skeleton, onUnsupported }: StageProp
     const paint = () => {
       created.setTheme({
         paper: getComputedStyle(document.body).backgroundColor, ink: getComputedStyle(element).color,
-        dark: document.documentElement.classList.contains('dark'),
+        muscle: `rgb(${getComputedStyle(element).getPropertyValue('--muscle')})`, dark: document.documentElement.classList.contains('dark'),
       });
       created.requestRender();
     };
@@ -109,7 +111,7 @@ function Stage({ exercise, movement, model, skeleton, onUnsupported }: StageProp
   }, [model, skeleton]);
 
   useEffect(() => { scene?.setBody(shape, movement.hands); scene?.requestRender(); }, [scene, shape, movement]);
-  useEffect(() => { scene?.setInk(ink); scene?.requestRender(); }, [scene, ink]);
+  useEffect(() => { scene?.setInk(muscleFill(worked)); scene?.requestRender(); }, [scene, worked]);
 
   // It stands still while scrolled out of view, to spare the battery.
   useEffect(() => {
@@ -160,7 +162,29 @@ function Stage({ exercise, movement, model, skeleton, onUnsupported }: StageProp
           </button>
         )}
       </div>
-      <p className="type-caption mt-2">Drag to turn. The heaviest lines mark the muscles that work most.</p>
+      {worked && (
+        <dl className="mt-3 space-y-1 text-sm">
+          <Muscles label="Main muscles" muscles={worked.main} strength={1} />
+          {worked.assisting.length > 0 && <Muscles label="Also working" muscles={worked.assisting} strength={0.4} />}
+        </dl>
+      )}
+      <p className="type-caption mt-1">Drag to turn the figure.</p>
     </>
+  );
+}
+
+/** The dot repeats the colour on the figure. A muscle the figure has no area for gets an empty one. */
+function Muscles({ label, muscles, strength }: { label: string; muscles: Muscle[]; strength: number }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="type-supporting w-28 shrink-0">{label}</dt>
+      <dd className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
+        {muscles.map(muscle => (
+          <span key={muscle} className="flex items-center gap-1.5">
+            <span aria-hidden className="h-3 w-3 rounded-full border" style={{ borderColor: 'rgb(var(--muscle))', backgroundColor: isDrawn(muscle) ? `rgb(var(--muscle) / ${strength})` : undefined }} />{sentenceCase(muscle)}
+          </span>
+        ))}
+      </dd>
+    </div>
   );
 }

@@ -79,6 +79,8 @@ Each health domain has four roles: `foreground`, `surface`, `border`, and `stron
 - Nutrition: `fuel`, `fuel-ink`, `fuel-soft`, `fuel-border`
 - Recovery: `recover`, `recover-ink`, `recover-soft`, `recover-border`
 
+The 3D figure is black and white, except where it shows which muscles an exercise or a workout trains: those are filled with `--muscle`, always next to a list that names them.
+
 Domain colour identifies subject matter. Completion, generic success, PRs, and improvement must also include text or iconography and must not be represented as interchangeable green states.
 
 ## Interaction states

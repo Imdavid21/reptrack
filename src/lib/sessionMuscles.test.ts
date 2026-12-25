@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BODY_REGIONS } from './avatar/bodyMesh';
-import { sessionInk, trainedMuscles } from './sessionMuscles';
+import { assistingMuscles, sessionFill, trainedMuscles } from './sessionMuscles';
 
 const lift = (name: string, sets: number) => ({ name, sets: Array(sets).fill(null) });
 
@@ -18,11 +18,24 @@ describe('muscles of a workout', () => {
 
   it('are none without sets', () => {
     expect(trainedMuscles([lift('Leg Press', 0)])).toEqual([]);
-    expect(sessionInk([])).toEqual(BODY_REGIONS.map(() => 0));
+    expect(assistingMuscles([lift('Leg Press', 0)], [])).toEqual([]);
+    expect(sessionFill([], [])).toEqual(BODY_REGIONS.map(() => 0));
   });
 
-  it('are drawn against the one with the most sets', () => {
-    const ink = sessionInk([{ region: 'Lats', sets: 6, exercises: [] }, { region: 'Biceps', sets: 3, exercises: [] }]);
-    expect([ink[BODY_REGIONS.indexOf('Lats')], ink[BODY_REGIONS.indexOf('Biceps')], ink[BODY_REGIONS.indexOf('Quads')]]).toEqual([1, 0.5, 0]);
+  it('are coloured by their sets, and faintly where they only assisted', () => {
+    const fill = sessionFill([{ region: 'Lats', sets: 6, exercises: [] }, { region: 'Biceps', sets: 3, exercises: [] }], ['Forearms']);
+    const of = (region: (typeof BODY_REGIONS)[number]) => fill[BODY_REGIONS.indexOf(region)];
+    expect(of('Lats')).toBe(1);
+    expect(of('Biceps')).toBeLessThan(of('Lats'));
+    expect(of('Forearms')).toBeLessThan(of('Biceps'));
+    expect(of('Forearms')).toBeGreaterThan(0);
+    expect(of('Quads')).toBe(0);
+  });
+
+  it('list a muscle as assisting only when it got no sets', () => {
+    const lifts = [lift('Barbell Bench Press', 3), lift('Tricep Pushdown', 3)];
+    const assisting = assistingMuscles(lifts, trainedMuscles(lifts));
+    expect(assisting).toContain('Front Delts');
+    expect(assisting).not.toContain('Triceps');
   });
 });

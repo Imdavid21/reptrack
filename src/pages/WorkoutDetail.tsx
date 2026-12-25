@@ -17,7 +17,7 @@ import { useWorkoutsBefore } from '@/hooks/useWorkoutsBefore';
 import { formatDay, formatFullDay, formatMinutes, formatNumber } from '@/lib/dataroom/format';
 import { workoutPath } from '@/lib/dataroom/lifts';
 import { parseDateKey } from '@/lib/dateKey';
-import { trainedMuscles } from '@/lib/sessionMuscles';
+import { assistingMuscles, trainedMuscles } from '@/lib/sessionMuscles';
 import { byExercise, closestWorkout, formatDifference, liftedKg, readSet, reviewLifts, summariseLifts, type DoneLift, type Start } from '@/lib/workoutComparison';
 
 const SessionMuscles = lazy(() => import('@/components/avatar/SessionMuscles').then(file => ({ default: file.SessionMuscles })));
@@ -101,6 +101,7 @@ function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
   }, [session, earlier, bodyweight]);
 
   const muscles = useMemo(() => trainedMuscles(session.lifts), [session]);
+  const assisting = useMemo(() => assistingMuscles(session.lifts, muscles), [session, muscles]);
 
   const setCount = (done: DoneLift[]) => done.reduce((sum, lift) => sum + lift.sets.length, 0);
   const sets = setCount(session.lifts), kg = liftedKg(lifts);
@@ -147,7 +148,7 @@ function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
               <Button type="button" variant="outline" className="shrink-0" onClick={refetch}>Try again</Button>
             </div>
           )}
-          {muscles.length > 0 && <Suspense fallback={<div className="h-[60svh]" />}><SessionMuscles muscles={muscles} date={session.date} /></Suspense>}
+          {muscles.length > 0 && <Suspense fallback={<div className="h-[60svh]" />}><SessionMuscles muscles={muscles} assisting={assisting} date={session.date} /></Suspense>}
           <Section title="Exercises" note={note} className="mt-8">
             <ul className="space-y-3 lg:columns-2 lg:gap-4 lg:space-y-4">
               {lifts.map(lift => <LiftCard key={lift.name} lift={lift} dayOf={dayOf} isCompared={earlier !== null} />)}

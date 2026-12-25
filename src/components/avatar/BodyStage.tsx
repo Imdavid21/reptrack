@@ -19,6 +19,8 @@ interface BodyStageProps {
   ghost: ShapeParams | null;
   ghostOpacity: number;
   ink: number[];
+  /** Colours the muscles that carry ink instead of only engraving them. */
+  filled?: boolean;
   ring: RingDays;
   day: number;
   /** Which way the figure stands while no muscle is selected. */
@@ -35,7 +37,7 @@ interface BodyStageProps {
   className?: string;
 }
 
-export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ring, day, facing = FRONT, selected, onSelect, label, legend, className, children }: BodyStageProps) {
+export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, filled = false, ring, day, facing = FRONT, selected, onSelect, label, legend, className, children }: BodyStageProps) {
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<BodyScene | null>(null);
   const [failed, setFailed] = useState(false);
@@ -81,6 +83,7 @@ export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ri
       created.setTheme({
         paper: getComputedStyle(document.body).backgroundColor,
         ink: getComputedStyle(element).color,
+        muscle: `rgb(${getComputedStyle(element).getPropertyValue('--muscle')})`,
         dark: document.documentElement.classList.contains('dark'),
       });
       created.requestRender();
@@ -104,6 +107,7 @@ export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ri
   useEffect(() => { scene?.setShape(shape); scene?.requestRender(); }, [scene, shape]);
   useEffect(() => { scene?.setGhost(ghost, ghostOpacity); scene?.requestRender(); }, [scene, ghost, ghostOpacity]);
   useEffect(() => { scene?.setInk(ink); scene?.requestRender(); }, [scene, ink]);
+  useEffect(() => { scene?.setFilled(filled); scene?.requestRender(); }, [scene, filled]);
   useEffect(() => { scene?.setRing(ring); scene?.requestRender(); }, [scene, ring]);
   useEffect(() => { scene?.setDay(day); scene?.requestRender(); }, [scene, day]);
 

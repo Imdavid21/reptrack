@@ -60,6 +60,8 @@
     --accent-foreground: 0 0% 12%;
 
     /* Semantic colors are reserved for meaning, never decoration. */
+    /* Worked muscles on the exercise figure, as RGB because the 3D scene reads it. */
+    --muscle: 226 58 36;
     --destructive: 0 72% 44%;
     --destructive-foreground: 0 0% 100%;
 
@@ -165,6 +167,7 @@
     --accent: 0 0% 15%;
     --accent-foreground: 0 0% 94%;
 
+    --muscle: 255 92 64;
     --destructive: 0 82% 68%;
     --destructive-foreground: 0 0% 7%;
 
