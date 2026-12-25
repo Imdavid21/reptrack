@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useMeasurements, type MeasurementField, type Measurements } from '@/hooks/useMeasurements';
+import { needConnection } from '@/lib/connection';
 import { formatFullDay, formatNumber, formatDay } from '@/lib/dataroom/format';
 import { localDateKey } from '@/lib/dateKey';
 import { CM_PER_INCH, readNumber, readTape, TAPE_FIELDS, type TapeField, type TapeUnit } from '@/lib/physique';
@@ -87,6 +88,7 @@ function MeasurementsForm({ saved, isSaving, save, onDone }: FormProps) {
     setIsEmpty(nothing && !saved.checkinId);
     if (nothing && !saved.checkinId) return;
     try {
+      needConnection();
       await save(values);
       onDone();
     } catch {

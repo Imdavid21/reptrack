@@ -25,9 +25,9 @@ function Loader() {
   const { timeline, error: logError } = useBodyTimeline();
   const [text, setText] = useKeptState('load', '100');
   const top = useRef<HTMLDivElement>(null);
-  if (error) return <LabError />;
   if (isLoading) return <PageSkeleton />;
 
+  // The sums need no connection. Without the gym they are made for the usual bar and plates.
   const gym = gymInUse(gyms);
   const bar = gym?.barWeightKg ?? STANDARD_BAR, sizes = gym?.platesKg.length ? gym.platesKg : STANDARD_PLATES;
   const total = readNumber(text);
@@ -42,7 +42,9 @@ function Loader() {
             {total === null ? <p className="type-supporting">Enter a weight to see its plates.</p> : !problem && <Answer total={total} bar={bar} sizes={sizes} onChoose={load} />}
           </div>
         </div>
-        <Row to="/app/dataroom/lab/gyms" title={gym?.name ?? 'Bar and plates'} detail={describeGym({ barWeightKg: bar, platesKg: sizes })} />
+        {error && !gym
+          ? <p className="type-supporting p-4 text-pretty">Your gyms could not be loaded. This is for a {describeGym()}.</p>
+          : <Row to="/app/dataroom/lab/gyms" title={gym?.name ?? 'Bar and plates'} detail={describeGym({ barWeightKg: bar, platesKg: sizes })} />}
       </div>
       {logError ? <LabError /> : timeline && <BarbellLifts timeline={timeline} bar={bar} sizes={sizes} onChoose={load} />}
     </>

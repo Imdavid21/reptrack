@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import type { TrainingBlock, useAdvancedLabData } from '@/hooks/useAdvancedMode';
 import { useKeptState } from '@/hooks/useReturn';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { needConnection } from '@/lib/connection';
 import { trainedIn, WEEKS_BEFORE, type BlockFigure } from '@/lib/dataroom/blocks';
 import { formatNumber, plural } from '@/lib/dataroom/format';
 import { FOCUS_MUSCLES } from '@/lib/dataroom/nextWorkout';
@@ -32,6 +33,7 @@ export function TrainingBlocks({ timeline, blocks, save }: TrainingBlocksProps) 
 
   const end = async (block: TrainingBlock) => {
     try {
+      needConnection();
       await save.mutateAsync({ ...block, endsOn: today, status: 'completed' });
       setOpen(null);
     } catch {
@@ -94,6 +96,7 @@ function BlockForm({ running, save, onDone }: { running?: TrainingBlock; save: T
     setIsChecked(true);
     if (!name.trim()) return;
     try {
+      needConnection();
       if (running) await save.mutateAsync({ ...running, endsOn: running.startsOn < startsOn ? dayBefore(startsOn) : startsOn, status: 'completed' });
       await save.mutateAsync({ name, focus, startsOn, endsOn, status: 'active' });
       onDone();

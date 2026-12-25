@@ -57,11 +57,27 @@ function uncopiedSets(rows: TimelineRows, dateOf: Map<string, string>): LoggedSe
   }).map(set => ({ ...set, exercise: exerciseOf(set.exercise_name), order: set.set_number ?? 0 }));
 }
 
+/** Sessions that were stored twice: the same start and length, and no set that the other copy does not have. */
+function secondCopies(rows: TimelineRows): Set<string> {
+  const setsOf = new Map<string, Set<string>>(rows.workouts.map(workout => [workout.id, new Set()]));
+  for (const { workout_id, name, actual_weight, actual_reps } of rows.exercises) setsOf.get(workout_id)?.add([name, actual_weight, actual_reps].join());
+  const copies = new Set<string>(), kept = new Map<string, Set<string>[]>();
+  const most = [...rows.workouts].sort((a, b) => setsOf.get(b.id)!.size - setsOf.get(a.id)!.size);
+  for (const { id, date, started_at, workout_duration_minutes: minutes } of most) {
+    if (!started_at || !minutes) continue;
+    const session = [date, started_at, minutes].join(), sets = setsOf.get(id)!, others = kept.get(session) ?? [];
+    if (others.some(other => [...sets].every(set => other.has(set)))) copies.add(id);
+    else kept.set(session, [...others, sets]);
+  }
+  return copies;
+}
+
 export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'> {
   // Rows arrive in the order of their random ids. Sessions are put in the order they started and sets in the order they were done.
   const started = new Map(rows.workouts.map(workout => [workout.id, Date.parse(workout.started_at ?? workout.date)]));
   const byStart = (a: string, b: string) => (started.get(a) ?? 0) - (started.get(b) ?? 0);
-  const workouts = rows.workouts.filter(workout => !workout.is_skipped).sort((a, b) => byStart(a.id, b.id));
+  const copies = secondCopies(rows);
+  const workouts = rows.workouts.filter(workout => !workout.is_skipped && !copies.has(workout.id)).sort((a, b) => byStart(a.id, b.id));
   const dateOf = new Map(workouts.map(workout => [workout.id, workout.date]));
   const sets = [...rows.exercises.map(set => ({ ...set, exercise: exerciseOf(set.name), order: set.sort_order ?? 0 })), ...uncopiedSets(rows, dateOf)]
     .filter(set => dateOf.has(set.workout_id))

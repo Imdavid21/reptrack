@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCoachEvents } from '@/hooks/useCoachEvents';
 import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
 import { supabase } from '@/integrations/supabase/client';
+import { loadState } from '@/lib/connection';
 import { formatDay, formatNumber, plural } from '@/lib/dataroom/format';
 import { workoutPath } from '@/lib/dataroom/lifts';
 import { compareWorkouts, planTotals, type ComparedLift, type ComparedSet, type ComparedWorkout, type WorkoutRow } from '@/lib/dataroom/plannedSets';
@@ -40,11 +41,10 @@ function usePlannedWorkouts() {
 }
 
 function PlannedAgainstDone() {
-  const { data: workouts, error } = usePlannedWorkouts();
+  const query = usePlannedWorkouts(), workouts = query.data;
   const [open, setOpen] = useKeptState<string | null>('open workout', null);
   useKeptPlace(!!workouts);
-  if (error) return <LabError />;
-  if (!workouts) return <PageSkeleton />;
+  if (!workouts) return loadState(query).error ? <LabError /> : <PageSkeleton />;
   if (!workouts.length) return <NothingLogged>Finish a workout on Train and it appears here next to its plan.</NothingLogged>;
   return (
     <>

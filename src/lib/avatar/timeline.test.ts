@@ -135,6 +135,20 @@ describe('database rows', () => {
     expect(input.workouts).toHaveLength(2);
   });
 
+  it('counts a session that was stored twice once', () => {
+    const twice = { started_at: `${day(0)}T07:15:42.318Z`, workout_duration_minutes: 50 };
+    const input = toTimelineInput(rows({
+      workouts: [workout('short', 0, twice), workout('whole', 0, twice), workout('other', 0, twice), workout('later', 0, { workout_duration_minutes: 50 })],
+      exercises: [
+        set('short', 'Dips (Set 1)', '', '10'),
+        set('whole', 'Dips (Set 1)', '', '10'), set('whole', 'Dips (Set 2)', '', '9'),
+        // The same start and length, but not the same sets: that is another session.
+        set('other', 'Squat (Set 1)', '60', '10'), set('later', 'Dips (Set 1)', '', '10'),
+      ],
+    }));
+    expect(input.workouts.map(session => session.id).sort()).toEqual(['later', 'other', 'whole']);
+    expect(input.sets).toHaveLength(4);
+  });
   it('ignores skipped and empty sessions', () => {
     const input = toTimelineInput(rows({ workouts: [workout('empty', 0), workout('skipped', 1, { is_skipped: true }), workout('timed', 2, { workout_duration_minutes: 40 })], exercises: [set('skipped', 'Dips', '', '10')] }));
     expect(input.workouts.map(item => item.date)).toEqual([day(2)]);

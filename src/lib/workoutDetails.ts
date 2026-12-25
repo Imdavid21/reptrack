@@ -1,6 +1,7 @@
 /** The name and the times of a stored workout, as they are typed when it is corrected. */
 import { format } from 'date-fns';
 import { parseDateKey } from './dateKey';
+import { readNumber } from './physique';
 import { MAX_WORKOUT_MINUTES, validWorkoutMinutes } from './workoutActivity';
 
 interface StoredDetails { date: string; day_name: string; started_at: string | null; workout_duration_minutes: number | null; explicit_pause_seconds: number | null }
@@ -18,11 +19,14 @@ export const readDetails = (workout: StoredDetails): WorkoutDetails => ({
   minutes: workout.workout_duration_minutes ? String(Math.round(Number(workout.workout_duration_minutes))) : '',
 });
 
+/** Stored as whole minutes. 0 when it is not a possible length. */
+const minutesOf = (typed: string) => validWorkoutMinutes(Math.round(readNumber(typed) ?? 0));
+
 /** What is wrong with the typed details, if anything. Only what was never logged may stay empty. */
 export function problemWithDetails(typed: WorkoutDetails, before: WorkoutDetails): { field: keyof WorkoutDetails; text: string } | null {
   if (!typed.name.trim()) return { field: 'name', text: 'Give the workout a name.' };
   if (!typed.start && before.start) return { field: 'start', text: 'Enter when it started.' };
-  if (typed.minutes ? !validWorkoutMinutes(typed.minutes) : before.minutes) return { field: 'minutes', text: `Enter 1 to ${MAX_WORKOUT_MINUTES} minutes.` };
+  if (typed.minutes.trim() ? !minutesOf(typed.minutes) : before.minutes) return { field: 'minutes', text: `Enter 1 to ${MAX_WORKOUT_MINUTES} minutes.` };
   return null;
 }
 
@@ -37,7 +41,7 @@ export function changedDetails(workout: StoredDetails, typed: WorkoutDetails) {
     start ??= parseDateKey(workout.date);
     start.setHours(hours, minutes, 0, 0);
   }
-  const length = Number(typed.minutes);
+  const length = minutesOf(typed.minutes);
   return {
     ...(name !== before.name && { day_name: name }),
     ...(isStartNew && start && { started_at: start.toISOString() }),

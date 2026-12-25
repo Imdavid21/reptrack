@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { needConnection } from '@/lib/connection';
 import { toast } from '@/lib/toast';
 import { useAdvancedMode, type AdvancedSettings } from './useAdvancedMode';
 
@@ -12,7 +13,7 @@ export function useAdvancedSettings() {
     const next = { ...unsaved, ...patch };
     const settle = () => setUnsaved(current => (current === next ? {} : current));
     setUnsaved(next);
-    queue.current = queue.current.then(() => save.mutateAsync(next)).then(settle, () => {
+    queue.current = queue.current.then(() => { needConnection(); return save.mutateAsync(next); }).then(settle, () => {
       settle();
       toast.error('The setting was not saved. Check your connection and try again.');
     });

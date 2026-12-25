@@ -5,7 +5,7 @@ import { PageSkeleton } from '@/components/dataroom/DataroomStates';
 import { Row, RowList } from '@/components/dataroom/Rows';
 import { Segmented } from '@/components/dataroom/Segmented';
 import { Button } from '@/components/ui/button';
-import { useAdvancedMode } from '@/hooks/useAdvancedMode';
+import { useAdvancedMode, type AdvancedSettings } from '@/hooks/useAdvancedMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import { useDraftWorkout } from '@/hooks/useDraftWorkout';
@@ -28,20 +28,22 @@ import { LabError, LabPage } from './GymProfiles';
 /** The next workout before it starts: how long it should be, and what to go for in each lift. */
 export default function AdvancedSessionStart() {
   const next = useNextSession();
+  // The plan depends on them. Today has loaded them already, and without a connection the usual plan is shown.
+  const { settings, isLoading } = useAdvancedMode();
   if (next.data === 'recovery') return <Navigate to="/app/train" replace />;
   return (
     <LabPage title={next.data ? PPL_PROGRAM[next.data].name : 'Next workout'} note="Choose how long it should be. You can still change sets and weights while you train." backTo="/app">
-      {next.data ? <Plan session={next.data} /> : next.error ? <LabError /> : <PageSkeleton />}
+      {next.data && !isLoading ? <Plan session={next.data} settings={settings} /> : next.error ? <LabError /> : <PageSkeleton />}
     </LabPage>
   );
 }
 
 /** The log only adds goals and a better estimate of the time, so a workout can start without it. */
-function Plan({ session }: { session: SessionKey }) {
+function Plan({ session, settings }: { session: SessionKey; settings: AdvancedSettings }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { settings } = useAdvancedMode();
-  const { timeline, isLoading } = useBodyTimeline();
+  const { timeline, error, isLoading: isPending } = useBodyTimeline();
+  const isLoading = isPending && !error;
   const { saveDraft, resumable, conflict } = useDraftWorkout();
   const { getLastUsed } = useLastUsedWeights();
   const [length, setLength] = useKeptState<Length>('length', 'full');

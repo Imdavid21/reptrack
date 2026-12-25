@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FormSheet, SubmitButton, TextField } from '@/components/advanced/FormSheet';
-import { Button } from '@/components/ui/button';
+import { EntryButtons, FormSheet, TextField } from '@/components/advanced/FormSheet';
 import { useActivityEntries } from '@/hooks/useActivityEntries';
 import { useManualBurns } from '@/hooks/useCalorieBurn';
 import type { BodyTimeline, LoggedActivity } from '@/lib/avatar/timeline';
+import { needConnection } from '@/lib/connection';
 import { activityName, readTimings } from '@/lib/dataroom/activity';
 import { ACTIVITY_KINDS, describeEstimate, estimateEntry, INTENSITIES, readActivity, type ActivityEntry, type ActivityKind, type Intensity } from '@/lib/dataroom/activityEntry';
 import { capitalise } from '@/lib/dataroom/format';
@@ -61,8 +61,7 @@ function ActivityForm({ activity, timeline, open, onClose }: ActivityEditorProps
   const store = async (write: () => Promise<unknown>, failure: string) => {
     setProblem('');
     try {
-      // Without a connection the request would wait and say nothing.
-      if (!navigator.onLine) throw new Error('offline');
+      needConnection();
       await write();
       // The sheet closes on the corrected list, not on the one from before.
       await queryClient.invalidateQueries({ queryKey: ['manual-burns'] }, { cancelRefetch: false });
@@ -104,10 +103,7 @@ function ActivityForm({ activity, timeline, open, onClose }: ActivityEditorProps
       {problem
         ? <p role="alert" className="text-sm text-destructive">{problem}</p>
         : <p aria-live="polite" className="type-supporting">{'problem' in entry ? '\u00a0' : capitalise(describeEstimate(entry, estimate)) || '\u00a0'}</p>}
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" disabled={isSaving} onClick={() => store(() => deleteBurn.mutateAsync(activity.id), 'The activity was not removed. Check your connection and try again.')}>Remove activity</Button>
-        <SubmitButton isSaving={isSaving}>Save activity</SubmitButton>
-      </div>
+      <EntryButtons what="activity" isSaving={isSaving} onRemove={() => void store(() => deleteBurn.mutateAsync(activity.id), 'The activity was not removed. Check your connection and try again.')} />
     </form>
   );
 }

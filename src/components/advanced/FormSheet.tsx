@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
@@ -50,4 +50,33 @@ export function TextField({ label, problem, onChange, className, ...input }: Tex
 
 export function SubmitButton({ isSaving, children }: { isSaving: boolean; children: string }) {
   return <Button type="submit" size="lg" className="w-full" disabled={isSaving}>{isSaving ? 'Saving' : children}</Button>;
+}
+
+interface EntryButtonsProps {
+  /** "weight" */
+  what: string;
+  isSaving: boolean;
+  /** Left out while there is nothing to remove. */
+  onRemove?: () => void;
+}
+
+/** Saves the entry a form is about. Removing it stands beside that and cannot be undone, so it asks first. */
+export function EntryButtons({ what, isSaving, onRemove }: EntryButtonsProps) {
+  const [isAsking, setIsAsking] = useState(false);
+  const question = useId();
+  if (isAsking && onRemove) return (
+    <div role="group" aria-labelledby={question}>
+      <p id={question} className="mb-3 text-sm font-semibold">Remove this entry? This cannot be undone.</p>
+      <div className="flex gap-3">
+        <Button type="button" variant="outline" size="lg" autoFocus className="flex-1" disabled={isSaving} onClick={() => setIsAsking(false)}>Keep it</Button>
+        <Button type="button" variant="destructive" size="lg" className="flex-1" disabled={isSaving} onClick={onRemove}>{isSaving ? 'Removing' : `Remove ${what}`}</Button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="flex gap-3">
+      {onRemove && <Button type="button" variant="outline" size="lg" disabled={isSaving} onClick={() => setIsAsking(true)}>Remove {what}</Button>}
+      <SubmitButton isSaving={isSaving}>{`Save ${what}`}</SubmitButton>
+    </div>
+  );
 }

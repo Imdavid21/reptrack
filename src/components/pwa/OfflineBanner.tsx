@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 export function OfflineBanner() {
   const { isOnline, pendingCount, isSyncing, processQueue } = useOfflineSync();
   const bar = useRef<HTMLDivElement>(null);
-  const isShown = !isOnline || pendingCount > 0 || isSyncing;
+  // Every start and every renewed sign-in looks through the queue. Only a queue with something in it is worth a bar that moves the page.
+  const isShown = !isOnline || pendingCount > 0;
 
   // Pages start below the bar, so it never covers a back button or the Dataroom tabs.
   useLayoutEffect(() => {

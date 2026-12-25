@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { TrainingExperiment, useAdvancedLabData } from '@/hooks/useAdvancedMode';
 import { useKeptState } from '@/hooks/useReturn';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { needConnection } from '@/lib/connection';
 import { compareExperiment, formatMeasure, measureBefore, measureLabel, measureOf, MEASURES } from '@/lib/dataroom/experiments';
 import { formatDate, inOrder, phaseOf, type PeriodPhase } from '@/lib/dataroom/periods';
 import { localDateKey } from '@/lib/dateKey';
@@ -27,6 +28,7 @@ export function Experiments({ timeline, experiments, save }: ExperimentsProps) {
 
   const end = async (experiment: TrainingExperiment) => {
     try {
+      needConnection();
       await save.mutateAsync({ ...experiment, endsOn: today, status: 'completed' });
       setOpen(null);
     } catch {
@@ -87,6 +89,7 @@ function ExperimentForm({ timeline, save, onDone }: Omit<ExperimentsProps, 'expe
     setIsChecked(true);
     if (!name.trim() || goalIsWrong) return;
     try {
+      needConnection();
       await save.mutateAsync({ name, metric: measure.name, baseline: before, target: goal, status: 'active' });
       onDone();
     } catch {

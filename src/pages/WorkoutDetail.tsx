@@ -30,7 +30,7 @@ const liftsIn = (sets: { name: string; actual_weight: string | null; actual_reps
 const fromAccount = (workout: StoredWorkout): Session => ({
   id: workout.id, date: workout.date, started_at: workout.started_at, name: workout.day_name || 'Workout', isSkipped: Boolean(workout.is_skipped),
   minutes: Number(workout.workout_duration_minutes) || 0, kcal: Number(workout.estimated_net_kcal) || null,
-  lifts: liftsIn(workout.exercises.filter(set => set.completed)),
+  lifts: liftsIn([...workout.exercises.filter(set => set.completed), ...workout.oldSets]),
 });
 
 const fromDevice = (id: string, draft: DraftWorkout): Session => ({
@@ -64,7 +64,7 @@ export default function WorkoutDetail() {
     <MainLayout wide showBack={!isJustDone} backTo={back} hideNav={isJustDone}>
       <div className={isJustDone ? undefined : 'pb-12'}>
         {session && isEditing && workout ? <WorkoutEditor workout={workout} onDone={() => edit(false)} onDeleted={leave} />
-          : session ? <SessionView session={session} isJustDone={isJustDone} onEdit={workout ? () => edit(true) : undefined} />
+          : session ? <SessionView session={session} isJustDone={isJustDone} kept={!workout ? 'on this device' : workout.oldSets.length ? 'in the old log' : undefined} onEdit={() => edit(true)} />
           : isError || isPaused ? <LoadError onRetry={() => void refetch()} />
           : workout === undefined ? <PageSkeleton />
           : <Gone isWaiting={isWaiting} />}
@@ -84,11 +84,12 @@ const Gone = ({ isWaiting }: { isWaiting: boolean }) => (
 interface SessionViewProps {
   session: Session;
   isJustDone: boolean;
-  /** Left out while the workout has not reached the account. */
-  onEdit?: () => void;
+  /** Where the workout is when that is not the place it can be edited in. */
+  kept?: 'on this device' | 'in the old log';
+  onEdit: () => void;
 }
 
-function SessionView({ session, isJustDone, onEdit }: SessionViewProps) {
+function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
   const navigate = useNavigate();
   const { earlier, bodyweight, isMissing, refetch } = useWorkoutsBefore(session);
   const { lifts, note, against } = useMemo(() => {
@@ -113,13 +114,14 @@ function SessionView({ session, isJustDone, onEdit }: SessionViewProps) {
         <div className="min-w-0">
           <h1 className="type-page-title text-balance">{isJustDone ? 'Workout complete' : session.name}</h1>
           <p className="type-supporting mt-1">
-            {[isJustDone && session.name, format(parseDateKey(session.date), 'EEEE, MMM d, yyyy'), onEdit && session.started_at && format(new Date(session.started_at), 'h:mm a')].filter(Boolean).join(' | ')}
+            {[isJustDone && session.name, format(parseDateKey(session.date), 'EEEE, MMM d, yyyy'), kept !== 'on this device' && session.started_at && format(new Date(session.started_at), 'h:mm a')].filter(Boolean).join(' | ')}
           </p>
         </div>
-        {onEdit && <Button type="button" variant="outline" className="shrink-0" onClick={onEdit}>Edit</Button>}
+        {!kept && <Button type="button" variant="outline" className="shrink-0" onClick={onEdit}>Edit</Button>}
       </header>
 
-      {!onEdit && <p role="status" className="surface-card mb-4 p-4 text-sm"><strong className="font-semibold">Saved on this device.</strong> It is added to your account as soon as you are online again. You can close the app.</p>}
+      {kept === 'in the old log' && <p className="surface-card mb-4 p-4 text-sm">This workout was logged with the first version of the app. It counts in your statistics, but it cannot be edited here.</p>}
+      {kept === 'on this device' && <p role="status" className="surface-card mb-4 p-4 text-sm"><strong className="font-semibold">Saved on this device.</strong> It is added to your account as soon as you are online again. You can close the app.</p>}
 
       {sets === 0 ? (
         <div className="surface-card p-5">

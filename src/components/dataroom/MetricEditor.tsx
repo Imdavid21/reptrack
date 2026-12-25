@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { subDays } from 'date-fns';
-import { Button } from '@/components/ui/button';
+import { EntryButtons } from '@/components/advanced/FormSheet';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useDailyMetrics } from '@/hooks/useDailyMetrics';
+import { needConnection } from '@/lib/connection';
 import { formatDay } from '@/lib/dataroom/format';
 import { onDay, readSleep, readWeight, splitHours, WEIGHT_KG } from '@/lib/dataroom/history';
 import { localDateKey, parseDateKey } from '@/lib/dateKey';
@@ -53,8 +54,7 @@ function MetricForm({ what, date, value, open, onClose }: MetricEditorProps) {
   const store = async (next: number | null) => {
     setProblem('');
     try {
-      // Without a connection the request would wait and say nothing.
-      if (!navigator.onLine) throw new Error('offline');
+      needConnection();
       await upsertMetrics(what === 'weight' ? { date, bodyweight: next } : { date, sleep_hours: next });
       onClose();
     } catch {
@@ -81,10 +81,7 @@ function MetricForm({ what, date, value, open, onClose }: MetricEditorProps) {
         </div>
       )}
       {problem && <p id={problemId} role="alert" className="text-sm text-destructive">{problem}</p>}
-      <div className="flex gap-3">
-        {value !== null && <Button type="button" variant="outline" size="lg" disabled={isUpserting} onClick={() => store(null)}>Remove {what}</Button>}
-        <Button type="submit" size="lg" className="flex-1" disabled={isUpserting}>{isUpserting ? 'Saving' : `Save ${what}`}</Button>
-      </div>
+      <EntryButtons what={what} isSaving={isUpserting} onRemove={value === null ? undefined : () => void store(null)} />
     </form>
   );
 }

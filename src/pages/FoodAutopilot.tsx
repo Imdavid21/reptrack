@@ -7,6 +7,7 @@ import { Segmented } from '@/components/dataroom/Segmented';
 import { Button } from '@/components/ui/button';
 import { useMealAutopilot } from '@/hooks/useMealAutopilot';
 import { useMeals } from '@/hooks/useMeals';
+import { loadState, needConnection } from '@/lib/connection';
 import { formatNumber, plural } from '@/lib/dataroom/format';
 import { mealSlotForHour } from '@/lib/suggestions';
 import { toast } from '@/lib/toast';
@@ -28,7 +29,7 @@ interface UsualMeal { label: string; count: number; calories: number; protein: n
 
 function UsualMeals() {
   const [type, setType] = useState<Slot>(() => mealSlotForHour(new Date().getHours()));
-  const { data, error } = useMealAutopilot(type);
+  const query = useMealAutopilot(type), { data } = query;
   const { addMeal, meals } = useMeals();
   const [progress, setProgress] = useState<Record<string, 'saving' | 'logged'>>({});
   const mark = (key: string, step?: 'saving' | 'logged') => setProgress(({ [key]: _, ...others }) => (step ? { ...others, [key]: step } : others));
@@ -40,6 +41,7 @@ function UsualMeals() {
     if (progress[key]) return;
     mark(key, 'saving');
     try {
+      needConnection();
       await addMeal({ meal_type: type, food_name: option.label, calories: option.calories, protein: option.protein, carbs: option.carbs, fat: option.fat, is_confirmed: true, nutrition_source: 'saved_meal', source_metadata: { advanced_autopilot: true, derived_from_history: true } });
       mark(key, 'logged');
       window.setTimeout(() => mark(key), 2500);
@@ -67,7 +69,7 @@ function UsualMeals() {
           {eaten > 0 && <Link to="/app" className="-my-2.5 inline-flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground">Edit on Today<ChevronRight className="h-4 w-4" aria-hidden /></Link>}
         </div>
       </div>
-      {error ? <LabError /> : !data ? <PageSkeleton /> : (
+      {!data ? loadState(query).error ? <LabError /> : <PageSkeleton /> : (
         <>
           {repeated.length > 0 && <Section title="Logged more than once" note={`What you had ${as} in the last 120 days, the most frequent first.`}>{list(repeated)}</Section>}
           {once.length > 0 && <Section title="Logged once" note="The latest first.">{list(once)}</Section>}

@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { loadState } from '@/lib/connection';
 import { localDateKey } from '@/lib/dateKey';
 
 export interface AdvancedSettings { enabled: boolean; specializationMuscles: string[]; sessionVolumeModifier: number; }
@@ -44,7 +45,7 @@ export function useAdvancedMode() {
     onSuccess: data => queryClient.setQueryData(key, data),
   });
 
-  return { settings: settingsQuery.data ?? DEFAULT_SETTINGS, isLoading: settingsQuery.isPending, error: settingsQuery.error, save, setEnabled: (enabled: boolean) => save.mutateAsync({ enabled }) };
+  return { settings: settingsQuery.data ?? DEFAULT_SETTINGS, ...loadState(settingsQuery), save, setEnabled: (enabled: boolean) => save.mutateAsync({ enabled }) };
 }
 
 export function useAdvancedLabData(enabled = true) {
@@ -125,8 +126,7 @@ export function useAdvancedLabData(enabled = true) {
 
   return {
     gyms: gyms.data ?? [], blocks: blocks.data ?? [], experiments: experiments.data ?? [],
-    isLoading: gyms.isPending || blocks.isPending || experiments.isPending,
-    error: gyms.error || blocks.error || experiments.error || null,
+    ...loadState(gyms, blocks, experiments),
     saveGym, saveBlock, saveExperiment,
   };
 }

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useAdvancedLabData, useAdvancedMode, type GymProfile } from '@/hooks/useAdvancedMode';
 import { useWayBack } from '@/hooks/useReturn';
 import { describeGym, formatPlates, gymInUse, HEAVIEST_BAR, nearestLoads, readPlates, STANDARD_BAR, STANDARD_PLATES } from '@/lib/advanced/plates';
+import { needConnection } from '@/lib/connection';
 import { formatNumber, joinNames } from '@/lib/dataroom/format';
 import { readNumber } from '@/lib/physique';
 import { toast } from '@/lib/toast';
@@ -39,10 +40,10 @@ export function LabPage({ title, note, backTo = '/app/dataroom/lab', children }:
   );
 }
 
-/** Loads whatever failed on the page once more. */
+/** Loads whatever is missing on the page once more. */
 export function LabError() {
   const queryClient = useQueryClient();
-  return <LoadError onRetry={() => void queryClient.refetchQueries({ type: 'active', predicate: query => query.state.status === 'error' })} />;
+  return <LoadError onRetry={() => void queryClient.refetchQueries({ type: 'active', predicate: ({ state }) => state.status === 'error' || state.fetchStatus === 'paused' })} />;
 }
 
 function AdvancedModeOff() {
@@ -120,6 +121,7 @@ function GymForm({ gym, gyms, save, onDone }: GymFormProps) {
     setIsChecked(true);
     if (problems.name || problems.bar || problems.plates || barWeightKg === null) return;
     try {
+      needConnection();
       // Only one gym can be marked as the one in use, so the other gives up its place first.
       if (isChosen && inUse?.isDefault && inUse.id !== gym?.id) await save.mutateAsync({ ...inUse, isDefault: false });
       await save.mutateAsync({ ...(gym && { id: gym.id }), name, barWeightKg, platesKg, isDefault: isChosen });
