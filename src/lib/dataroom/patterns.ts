@@ -7,6 +7,7 @@
 import type { BodyRegion } from '@/lib/avatar/bodyMesh';
 import type { BodyTimeline, LiftTrack } from '@/lib/avatar/timeline';
 import { parseDateKey } from '@/lib/dateKey';
+import { fullDays } from './energy';
 import { formatNumber } from './format';
 import type { Goals } from './goals';
 import { daysWith } from './ranges';
@@ -175,23 +176,19 @@ const IN_USE_DAYS = 7;
 const FULL_FOOD_DAYS_A_WEEK = 4, WEIGH_INS_AT_AN_END = 2;
 const DEFAULT_KCAL = 2000, DEFAULT_PROTEIN = 150, DEFAULT_SLEEP = 8;
 
-/** With less than half of the goal, only a part of the day was logged. */
-export const fullDayFrom = (goals: Goals) => (goals.calories ?? DEFAULT_KCAL) / 2;
-
 interface Week { monday: number; kg: number; kcal: number; activeHours: number }
 
 /** What the log says about a day or a week. What it does not say is NaN, which lies on neither side of any line. */
-function readLog(timeline: BodyTimeline, goals: Goals) {
+function readLog(timeline: BodyTimeline) {
   const { domains: { food, sleep, activity }, nutrients: { protein, caffeine }, workoutCounts, workouts, trainingMinutes, days, weighIns } = timeline;
-  const today = days.length - 1, enoughFood = fullDayFrom(goals);
+  const today = days.length - 1, isComplete = fullDays(timeline);
   const inUse = (logged: ArrayLike<number>, from: number, to: number) => daysWith(logged, { from: Math.max(0, from), to: Math.min(today, to) }) > 0;
   const orNone = (logged: ArrayLike<number>, amounts: ArrayLike<number>) => (day: number) => {
     if (day < 0) return NaN;
     if (logged[day]) return amounts[day];
     return inUse(logged, day - IN_USE_DAYS, day + IN_USE_DAYS) ? 0 : NaN;
   };
-  // Today is not over yet.
-  const kcal = (day: number) => (day < today && food.amounts[day] >= enoughFood ? food.amounts[day] : NaN);
+  const kcal = (day: number) => (isComplete[day] ? food.amounts[day] : NaN);
   const isFull = (day: number) => !Number.isNaN(kcal(day));
   // Meals store 0 where caffeine was never entered, so only an amount shows that it was being recorded.
   const anyCaffeine = orNone(caffeine.amounts, caffeine.amounts);
@@ -249,7 +246,7 @@ function compare({ outcome, needs = [], topic, higher, lower, same, first, secon
 
 /** All comparisons, whether or not they show anything. */
 export function findPatterns(timeline: BodyTimeline, goals: Goals): Pattern[] {
-  const { kcal, protein, caffeine, hours, activeMinutes, workouts, weeks } = readLog(timeline, goals);
+  const { kcal, protein, caffeine, hours, activeMinutes, workouts, weeks } = readLog(timeline);
   const daily = (read: (day: number) => number) => timeline.days.map((_, day) => ({ day, value: read(day) })).filter(item => !Number.isNaN(item.value));
   const lifts = liftsAgainstUsual(timeline), lifted = perDay(lifts), eaten = daily(kcal), slept = daily(hours);
   const on = (values: Dated[], test: (day: number) => boolean) => values.filter(({ day }) => test(day));
@@ -343,8 +340,8 @@ export function findPatterns(timeline: BodyTimeline, goals: Goals): Pattern[] {
 export interface Logged { need: Need; label: string; count: number; of: number }
 
 /** How much of the time is logged well enough to be compared, the largest gap first. */
-export function comparableDays(timeline: BodyTimeline, goals: Goals): Logged[] {
-  const { kcal, hours, weeks, weeksInAll } = readLog(timeline, goals);
+export function comparableDays(timeline: BodyTimeline): Logged[] {
+  const { kcal, hours, weeks, weeksInAll } = readLog(timeline);
   const known = (read: (day: number) => number) => timeline.days.filter((_, day) => !Number.isNaN(read(day))).length;
   const logged: Logged[] = [
     { need: 'nights', label: 'Nights', count: known(hours), of: timeline.days.length },

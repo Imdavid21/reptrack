@@ -5,9 +5,9 @@ import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomP
 import { Disclosure } from '@/components/dataroom/Disclosure';
 import { Columns, Section } from '@/components/dataroom/Section';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { FULL_DAY_KCAL } from '@/lib/dataroom/energy';
 import { formatDay, formatNumber, joinNames, plural } from '@/lib/dataroom/format';
-import type { Goals } from '@/lib/dataroom/goals';
-import { BELIEVABLE, comparableDays, findPatterns, fullDayFrom, MATTERS, type Need, type Pattern, type Verdict } from '@/lib/dataroom/patterns';
+import { BELIEVABLE, comparableDays, findPatterns, MATTERS, type Need, type Pattern, type Verdict } from '@/lib/dataroom/patterns';
 
 const USUAL = ' 0% is your usual for the same lift.';
 const showsLifts = (patterns: Pattern[]) => patterns.some(({ outcome }) => outcome === 'lifts');
@@ -34,8 +34,8 @@ function PatternSections({ timeline, goals }: DataroomView) {
             <Disclosure title={plural(waiting.length, 'comparison')}><div className="border-t border-border"><Comparisons patterns={waiting} /></div></Disclosure>
           </Section>
         )}
-        <Gaps timeline={timeline} goals={goals} waiting={waiting} />
-        <Method goals={goals} />
+        <Gaps timeline={timeline} waiting={waiting} />
+        <Method />
       </div>
     </Columns>
   );
@@ -59,8 +59,8 @@ const ADVICE: Record<Need, { missing: string; how: string }> = {
 /** Before this many days it is time that is missing, and above this share nothing is. */
 const SETTLED_DAYS = 28, COMPLETE = 0.9;
 
-function Gaps({ timeline, goals, waiting }: { timeline: BodyTimeline; goals: Goals; waiting: Pattern[] }) {
-  const logged = useMemo(() => comparableDays(timeline, goals), [timeline, goals]);
+function Gaps({ timeline, waiting }: { timeline: BodyTimeline; waiting: Pattern[] }) {
+  const logged = useMemo(() => comparableDays(timeline), [timeline]);
   const waitingFor = (need: Need) => waiting.filter(pattern => pattern.needs.includes(need)).length;
   const gap = logged.find(({ need, count, of }) => count / of < COMPLETE && waitingFor(need));
   if (!gap || timeline.days.length < SETTLED_DAYS) return null;
@@ -74,13 +74,13 @@ function Gaps({ timeline, goals, waiting }: { timeline: BodyTimeline; goals: Goa
   );
 }
 
-function Method({ goals }: { goals: Goals }) {
+function Method() {
   return (
     <Disclosure title="How this is worked out">
       <div className="type-supporting space-y-3 px-4 pb-4">
         <p>A lift is compared with the same lift just before and just after, up to three sessions each way, so getting stronger over the year is not mistaken for a good day. The newest sessions count once the lift has been trained twice more.</p>
         <p>A link is called clear when it is larger than chance explains. The bar is set for all comparisons together: fewer than one in twenty such pages would show a link that is not there.</p>
-        <p>Left out are days with less than {formatNumber(fullDayFrom(goals))} kcal logged, lifts more than {BELIEVABLE * 100}% off their usual, and weeks without two weigh-ins at both ends.</p>
+        <p>Left out are days with less than {formatNumber(FULL_DAY_KCAL)} kcal logged, lifts more than {BELIEVABLE * 100}% off their usual, and weeks without two weigh-ins at both ends.</p>
       </div>
     </Disclosure>
   );

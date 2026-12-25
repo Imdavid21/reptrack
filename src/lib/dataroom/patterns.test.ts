@@ -127,7 +127,7 @@ describe('the comparisons', () => {
   it('has nothing to say about an account with one entry', () => {
     const patterns = findPatterns(timeline(1, { workouts: [{ id: 'w', date: date(0), name: 'Pull', minutes: 60, rated: false }] }), goals);
     expect(patterns.every(({ verdict, sides }) => verdict === 'thin' && sides.every(side => side.count === 0 && side.mean === null))).toBe(true);
-    expect(comparableDays(timeline(1, { workouts }), goals)).toEqual([{ need: 'nights', label: 'Nights', count: 0, of: 1 }]);
+    expect(comparableDays(timeline(1, { workouts }))).toEqual([{ need: 'nights', label: 'Nights', count: 0, of: 1 }]);
   });
 
   it('finds lifts that follow the night before', () => {
@@ -224,7 +224,7 @@ describe('the comparisons', () => {
     });
 
     it('says how much of the log can be compared, the largest gap first', () => {
-      expect(comparableDays(timeline(DAYS, { metrics: weighed(day => day < 60), meals: food.slice(0, 90) }), goals)).toEqual([
+      expect(comparableDays(timeline(DAYS, { metrics: weighed(day => day < 60), meals: food.slice(0, 90) }))).toEqual([
         { need: 'nights', label: 'Nights', count: 0, of: 150 }, { need: 'weighIns', label: 'Weeks with weigh-ins', count: 8, of: 20 }, { need: 'food', label: 'Full days of food', count: 90, of: 149 },
       ]);
     });
