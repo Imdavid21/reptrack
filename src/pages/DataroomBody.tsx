@@ -1,59 +1,125 @@
-import { DataroomPageShell } from '@/components/dataroom/DataroomPageShell';
-import { PhysiqueChangeChart } from '@/components/dataroom/DataroomCharts';
-import { WeightTrendChart } from '@/components/progress/WeightTrendChart';
-import { useDataroomRange } from '@/contexts/DataroomRangeContext';
-import { useDataroomData } from '@/hooks/useDataroomData';
+import { useMemo } from 'react';
+import { addWeeks, format } from 'date-fns';
+import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomPage';
+import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplorer';
+import { Row, RowList } from '@/components/dataroom/Rows';
+import { Columns, Section } from '@/components/dataroom/Section';
+import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { formatDay, formatFixed, formatNumber, formatSigned, plural, withUnit } from '@/lib/dataroom/format';
+import { formatSpan } from '@/lib/dataroom/ranges';
+import { weightChange, weightOutlook, type WeightChange } from '@/lib/dataroom/weight';
 
-function Value({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return <div><div className="type-caption">{label}</div><div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>{detail && <div className="type-caption mt-0.5">{detail}</div>}</div>;
+function BodySections({ timeline, span }: DataroomView) {
+  const { days, weight, weighIns, bodyFat, checkins, goal } = timeline;
+  const last = days.length - 1;
+
+  const metrics = useMemo<Metric[]>(() => {
+    const inRange = weighIns.filter(item => item.day >= span.from && item.day <= span.to);
+    const since = (values: ArrayLike<number>, unit: string) => inRange.length > 1 && `${formatSigned(values[last] - values[inRange[0].day], 1)} ${unit} since ${formatDay(days[inRange[0].day])}`;
+    const measured = new Map(checkins.flatMap(checkin => (checkin.bodyFatPercent === null ? [] : [[checkin.day, checkin.bodyFatPercent]])));
+    const fatDays = [...new Set([...inRange.map(item => item.day), ...[...measured.keys()].filter(day => day >= span.from)])].sort((a, b) => a - b);
+    return [
+      {
+        label: 'Weight', chart: 'Weight, 7-day average', kind: 'line', unit: 'kg', format: value => formatFixed(value, 1),
+        value: weighIns.length ? weight[last] : null,
+        context: goal ? `goal ${formatNumber(goal.weightKg, 1)} kg` : '7-day average',
+        goal: goal?.weightKg,
+        marks: inRange.map(({ day, kg }) => ({ from: day, to: day, value: weight[day], note: `weighed ${formatNumber(kg, 2)} kg` })),
+        dots: inRange.map(({ day, kg }) => ({ day, value: kg })),
+        summary: since(weight, 'kg') || 'Line: 7-day average. Dots: single weigh-ins.',
+      },
+      {
+        label: 'Body fat', chart: 'Body fat', kind: 'line', unit: '%', format: value => formatFixed(value, 1),
+        value: weighIns.length || measured.size ? bodyFat[last] : null,
+        context: measured.has(last) ? 'measured today' : 'estimated from weight',
+        goal: goal?.bodyFatPercent,
+        marks: fatDays.map(day => ({ from: day, to: day, value: bodyFat[day], note: measured.has(day) ? 'measured' : 'estimated' })),
+        dots: [...measured].filter(([day]) => day >= span.from).map(([day, value]) => ({ day, value })),
+        summary: since(bodyFat, 'points') || 'Estimated from weight between check-ins.',
+      },
+    ];
+  }, [days, weight, weighIns, bodyFat, checkins, goal, span, last]);
+
+  return (
+    <>
+      <MetricExplorer days={days} span={span} metrics={metrics} />
+      <Columns>
+        <Pace timeline={timeline} />
+        <Measurements timeline={timeline} />
+        {weighIns.length > 0 && (
+          <Section title="Weigh-ins" link={{ to: '/app/dataroom/history', label: 'Edit in History' }}>
+            <RowList items={[...weighIns].reverse()} keyOf={item => String(item.day)} initial={5}>
+              {item => <Row title={formatSpan(days, { from: item.day, to: item.day })} value={`${formatNumber(item.kg, 2)} kg`} />}
+            </RowList>
+          </Section>
+        )}
+      </Columns>
+    </>
+  );
 }
 
-function BodyContent() {
-  const { range, dateRange } = useDataroomRange();
-  const data = useDataroomData(dateRange);
-  const weight = data.analysis?.weight;
-  const firstPhysique = data.physique.at(0);
-  const latestPhysique = data.physique.at(-1);
-  const delta = (current: number | null, previous: number | null) => current != null && previous != null ? Number((current - previous).toFixed(1)) : null;
-  const rangedMetrics = data.metrics.filter(metric => metric.date >= data.startDate && metric.date <= data.endDate);
-  const chartValues = (row: typeof firstPhysique) => row ? {
-    waist_cm: row.waist_cm,
-    chest_cm: row.chest_cm,
-    upper_arm_left_cm: row.upper_arm_left_cm,
-    upper_arm_right_cm: row.upper_arm_right_cm,
-    calf_left_cm: row.calf_left_cm,
-    calf_right_cm: row.calf_right_cm,
-  } : undefined;
+function Pace({ timeline }: { timeline: BodyTimeline }) {
+  const { weight, weighIns, goal, days } = timeline;
+  if (!weighIns.length) return null;
+  const last = days.length - 1, first = weighIns[0].day;
+  const windows = [
+    { title: 'Last 4 weeks', change: weightChange(timeline, 28) },
+    { title: 'Last 3 months', change: weightChange(timeline, 90) },
+    { title: 'Last 6 months', change: weightChange(timeline, 180) },
+    { title: `Since ${formatDay(days[first])}`, change: weightChange(timeline, last - first) },
+  ].filter((item): item is { title: string; change: WeightChange } => item.change !== null);
+  if (!windows.length) return null;
+  const outlook = windows.find(item => item.change.days === 90) ?? windows[windows.length - 1];
+  return (
+    <Section title="Pace" note={goal && describeOutlook(weight[last], goal.weightKg, outlook.change)}>
+      <div className="surface-card divide-y divide-border">
+        {windows.map(({ title, change }) => <Row key={title} title={title} value={`${formatSigned(change.kg, 1)} kg`} valueDetail={`${formatSigned(change.perWeek, 2)} kg a week`} />)}
+      </div>
+    </Section>
+  );
+}
 
-  return <div className="space-y-8">
-    <section className="grid grid-cols-2 md:grid-cols-4 gap-5 border-y border-border py-5">
-      <Value label="Trend" value={weight?.trendWeight == null ? 'Not enough data' : `${weight.trendWeight.toFixed(1)} kg`} />
-      <Value label="Latest" value={weight?.latest == null ? 'Not logged' : `${weight.latest.toFixed(1)} kg`} />
-      <Value label="Change" value={weight?.change == null ? 'Need more data' : `${weight.change > 0 ? '+' : ''}${weight.change.toFixed(2)} kg`} detail={`${weight?.observations || 0} measurements`} />
-      <Value label="Rate" value={weight?.percentPerWeek == null ? 'Need more data' : `${weight.percentPerWeek > 0 ? '+' : ''}${weight.percentPerWeek.toFixed(2)}% / week`} />
-    </section>
+function describeOutlook(current: number, goalKg: number, recent: WeightChange): string {
+  const outlook = weightOutlook(current, goalKg, recent.perWeek);
+  const left = `${formatFixed(Math.abs(current - goalKg), 1)} kg`, goal = `${formatNumber(goalKg, 1)} kg`;
+  const period = recent.days === 90 ? 'the last 3 months' : `the last ${plural(Math.round(recent.days / 7), 'week')}`;
+  if (outlook.state === 'reached') return `You are at your goal of ${goal}.`;
+  if (outlook.state === 'steady') return `Steady over ${period}, with ${left} to go to ${goal}.`;
+  if (outlook.state === 'away') return `Moving away from ${goal} over ${period}, with ${left} to go.`;
+  if (outlook.weeks > 104) return `Moving slowly toward ${goal}, with ${left} to go.`;
+  return `At the pace of ${period} you reach ${goal} around ${format(addWeeks(new Date(), outlook.weeks), 'MMM yyyy')}.`;
+}
 
-    <section><div className="mb-3"><h2 className="type-section-title">Bodyweight Trend</h2></div><WeightTrendChart key={`${range}-${data.startDate}-${data.endDate}`} metrics={rangedMetrics} target={data.preferences?.weight_goal} /></section>
+const TAPE = [
+  ['waist', 'Waist'], ['chest', 'Chest'], ['armLeft', 'Left arm'], ['armRight', 'Right arm'], ['calfLeft', 'Left calf'], ['calfRight', 'Right calf'],
+] as const;
 
-    <section><div className="mb-3"><h2 className="type-section-title">Measurement Change</h2></div><PhysiqueChangeChart first={chartValues(firstPhysique)} latest={chartValues(latestPhysique)} /></section>
-
-    <section><div className="mb-3"><h2 className="type-section-title">Physique Check-Ins</h2></div>{latestPhysique ? <div className="border-y border-border divide-y divide-border">
-      {[
-        ['Waist', latestPhysique.waist_cm, firstPhysique?.waist_cm, 'cm'],
-        ['Chest', latestPhysique.chest_cm, firstPhysique?.chest_cm, 'cm'],
-        ['Left upper arm', latestPhysique.upper_arm_left_cm, firstPhysique?.upper_arm_left_cm, 'cm'],
-        ['Right upper arm', latestPhysique.upper_arm_right_cm, firstPhysique?.upper_arm_right_cm, 'cm'],
-        ['Left calf', latestPhysique.calf_left_cm, firstPhysique?.calf_left_cm, 'cm'],
-        ['Right calf', latestPhysique.calf_right_cm, firstPhysique?.calf_right_cm, 'cm'],
-      ].map(([label, current, previous, unit]) => {
-        const change = delta(current as number | null, previous as number | null);
-        return <div key={label as string} className="py-3 flex items-center justify-between gap-3"><div className="text-sm font-semibold">{label}</div><div className="text-right"><div className="text-sm font-semibold tabular-nums">{current == null ? 'Not measured' : `${current} ${unit}`}</div>{change != null && data.physique.length > 1 && <div className="type-caption tabular-nums">{change > 0 ? '+' : ''}{change} {unit}</div>}</div></div>;
-      })}
-      {latestPhysique.body_fat_percentage != null && <div className="py-3 flex items-center justify-between gap-3"><div className="text-sm font-semibold">Body fat</div><div className="text-sm font-semibold tabular-nums">{latestPhysique.body_fat_percentage}%</div></div>}
-    </div> : <div className="border-y border-border py-6 type-caption">No physique check-ins in this range.</div>}</section>
-  </div>;
+function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline }) {
+  const readings = (unit: string, digits: number, read: (checkin: BodyTimeline['checkins'][number]) => number | null | undefined) => {
+    const found = checkins.flatMap(checkin => { const value = read(checkin); return value ? [{ day: checkin.day, value }] : []; });
+    const latest = found.at(-1);
+    return latest && {
+      value: withUnit(formatNumber(latest.value, 1), unit), date: formatDay(days[latest.day]),
+      change: found.length > 1 ? `${formatSigned(latest.value - found[0].value, digits)} ${unit === '%' ? 'points' : unit} since ${formatDay(days[found[0].day])}` : 'measured once',
+    };
+  };
+  const rows = [
+    ...TAPE.map(([part, label]) => ({ label, reading: readings('cm', 1, checkin => checkin.girths[part]) })),
+    { label: 'Body fat', reading: readings('%', 1, checkin => checkin.bodyFatPercent) },
+  ].filter(row => row.reading);
+  const inches = checkins.filter(checkin => checkin.convertedFromInches);
+  return (
+    <Section title="Measurements" className="lg:row-span-2" note={rows.length ? undefined : 'Fill in the weekly check on Today to follow waist, chest, arms and calves here.'}>
+      {rows.length > 0 && (
+        <div className="surface-card divide-y divide-border">
+          {rows.map(({ label, reading }) => reading && <Row key={label} title={label} detail={reading.date} value={reading.value} valueDetail={reading.change} />)}
+        </div>
+      )}
+      {inches.length > 0 && <p className="type-caption mt-3 text-pretty">{inches.map(checkin => formatDay(days[checkin.day])).join(' and ')}: the saved sizes only fit a body in inches, so they are shown converted to centimetres.</p>}
+    </Section>
+  );
 }
 
 export default function DataroomBody() {
-  return <DataroomPageShell title="Body & Physique"><BodyContent /></DataroomPageShell>;
+  return <DataroomPage title="Body" empty="Log your weight or a weekly check and it appears here.">{view => <BodySections {...view} />}</DataroomPage>;
 }

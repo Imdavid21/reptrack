@@ -14,12 +14,12 @@ export interface TimelineRows {
   /** Per-workout habits, the way the app stored energy, pull-ups, supplements and water before daily logs. */
   habits: ({ workout_id: string; water_intake: number | null } & Extras)[];
   checkins: ({ checkin_date: string; body_fat_percentage: number | null } & TapeReadings)[];
-  workouts: { id: string; date: string; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
+  workouts: { id: string; date: string; day_name: string | null; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
   exercises: { workout_id: string; name: string; actual_weight: Loose; actual_reps: Loose }[];
   /** Sets logged by an earlier version of the app. Sessions that were not copied to `exercises` exist only here. */
   legacySets: { workout_id: string; exercise_name: string; actual_weight: Loose; actual_reps: Loose }[];
-  activities: { date: string; activity_type: string | null; duration_minutes: number | null; distance_km: number | null }[];
-  meals: { date: string; calories: number | null; protein: number | null }[];
+  activities: { id?: string; date: string; activity_type: string | null; duration_minutes: number | null; distance_km: number | null; calories: number | null }[];
+  meals: { date: string; calories: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null; sugar: number | null; sodium: number | null; potassium: number | null; caffeine: number | null }[];
   water: { timestamp: string; amount: number | null }[];
 }
 
@@ -33,6 +33,9 @@ function countExtras({ energy_level, pullups, supplements }: Extras): number {
   const taken = supplements && typeof supplements === 'object' ? Object.values(supplements).filter(Boolean).length : 0;
   return Number(Number(energy_level) > 0) + Number(Number(pullups) > 0) + taken;
 }
+
+/** Undefined when the value was never recorded. */
+const recorded = (value: number | null) => (value == null ? undefined : Number(value) || 0);
 
 const nameOf = (name: string) => getCanonicalName(stripSetSuffix(name));
 
@@ -66,13 +69,17 @@ export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'
       ...habits.map(row => ({ date: row.date, bodyweight: null, sleepHours: null, extras: countExtras(row) })),
     ],
     checkins: rows.checkins.map(row => ({ ...row, date: row.checkin_date, bodyFatPercent: row.body_fat_percentage })),
-    sets: sets.map(set => ({ date: dateOf.get(set.workout_id) as string, exercise: set.exercise, weight: readNumber(set.actual_weight), reps: readNumber(set.actual_reps) })),
+    sets: sets.map(set => ({ date: dateOf.get(set.workout_id) as string, exercise: set.exercise, weight: readNumber(set.actual_weight), reps: readNumber(set.actual_reps), workoutId: set.workout_id })),
     // An empty row is a session that was opened and never used.
     workouts: workouts.filter(row => hasSets.has(row.id) || Number(row.workout_duration_minutes) > 0).map(row => ({
-      date: row.date, minutes: Number(row.workout_duration_minutes) || 0, rated: row.post_difficulty != null || row.post_satisfaction != null,
+      id: row.id, name: row.day_name ?? '', date: row.date, minutes: Number(row.workout_duration_minutes) || 0, rated: row.post_difficulty != null || row.post_satisfaction != null,
     })),
-    activities: rows.activities.map(row => ({ date: row.date, type: row.activity_type ?? '', minutes: Number(row.duration_minutes) || 0, km: Number(row.distance_km) || 0 })),
-    meals: rows.meals.map(row => ({ date: row.date, calories: Number(row.calories) || 0, protein: Number(row.protein) || 0 })),
+    activities: rows.activities.map(row => ({ id: row.id, date: row.date, type: row.activity_type ?? '', minutes: Number(row.duration_minutes) || 0, km: Number(row.distance_km) || 0, calories: Number(row.calories) || 0 })),
+    meals: rows.meals.map(row => ({
+      date: row.date, calories: Number(row.calories) || 0,
+      protein: recorded(row.protein), carbs: recorded(row.carbs), fat: recorded(row.fat), fibre: recorded(row.fiber),
+      sugar: recorded(row.sugar), sodium: recorded(row.sodium), potassium: recorded(row.potassium), caffeine: recorded(row.caffeine),
+    })),
     water: [...water, ...habits.filter(row => Number(row.water_intake) > 0 && !waterDays.has(row.date)).map(row => ({ date: row.date, litres: Number(row.water_intake) }))],
   };
 }

@@ -15,6 +15,12 @@
     overflow-x: hidden;
   }
 
+  /* `hidden` turns the root into a scroll container as tall as the page, so
+     nothing inside it can stick to the screen. The Dataroom tabs need to. */
+  #root:has([data-dataroom-layout]) {
+    overflow-x: clip;
+  }
+
   /* iOS Safari zooms a focused form control whose computed text is below
      16px. Keep data entry stable on phone-width layouts, including raw
      inputs created by third-party components. */

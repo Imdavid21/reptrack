@@ -109,7 +109,7 @@ describe('muscle ink', () => {
 });
 
 describe('database rows', () => {
-  const workout = (id: string, offset: number, extra = {}) => ({ id, date: day(offset), is_skipped: false, workout_duration_minutes: null, post_difficulty: null, post_satisfaction: null, ...extra });
+  const workout = (id: string, offset: number, extra = {}) => ({ id, date: day(offset), day_name: 'Push', is_skipped: false, workout_duration_minutes: null, post_difficulty: null, post_satisfaction: null, ...extra });
   const rows = (extra: Partial<TimelineRows>): TimelineRows => ({ metrics: [], habits: [], checkins: [], workouts: [], exercises: [], legacySets: [], activities: [], meals: [], water: [], ...extra });
   const set = (workout_id: string, name: string, actual_weight: string | null, actual_reps: string) => ({ workout_id, name, actual_weight, actual_reps });
 

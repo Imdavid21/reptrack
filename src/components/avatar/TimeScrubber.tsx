@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { format } from 'date-fns';
+import { useSize } from '@/components/dataroom/useSize';
 import { parseDateKey } from '@/lib/dateKey';
 import { formatFixed, formatFullDay, formatNumber } from '@/lib/dataroom/format';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
@@ -20,18 +21,11 @@ interface TimeScrubberProps {
 /** The weight curve doubles as the control: every point on it is a day the body can stand at. */
 export function TimeScrubber({ timeline, position, onScrub, onJump }: TimeScrubberProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const { width } = useSize(box);
   const clip = useId();
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
   const { days, weight, weighIns, checkins, goal } = timeline;
   const last = days.length - 1;
-
-  useEffect(() => {
-    if (!box.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(box.current);
-    return () => observer.disconnect();
-  }, []);
 
   const plot = useMemo(() => {
     const span = Math.max(1, width - EDGE * 2 - (goal ? GOAL_WIDTH : 0));

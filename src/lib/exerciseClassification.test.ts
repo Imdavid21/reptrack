@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getBodyPart, getMuscleGroup } from './exerciseClassification';
+import { getBodyPart, getMuscleGroup, getMuscleSubRegions } from './exerciseClassification';
 
 describe('getBodyPart', () => {
   // Regression: these are mandatory correctives ("do not skip") in ppl6,
@@ -38,5 +38,28 @@ describe('getMuscleGroup', () => {
   it('groups Dead Hang and Hanging Knee Raises correctly', () => {
     expect(getMuscleGroup('Dead Hang')).toBe('arms');
     expect(getMuscleGroup('Hanging Knee Raises')).toBe('core');
+  });
+});
+
+describe('names that end in a word used by another muscle', () => {
+  it.each([
+    ['Cable Woodchopper', 'Core'],
+    ['Hip Abduction Machine', 'Glutes'],
+    ['Pelvic Curl', 'Glutes'],
+    ['Cable Wrist Extension', 'Forearms'],
+    ['Close-grip Bench Press', 'Triceps'],
+    ['Cable Rear-Delt Fly', 'Shoulders'],
+    ['Reverse Cable Fly', 'Shoulders'],
+  ])('files %s under %s', (name, bodyPart) => {
+    expect(getBodyPart(name)).toBe(bodyPart);
+  });
+
+  it('credits the part of the chest or shoulder a cable fly works', () => {
+    const main = (name: string) => getMuscleSubRegions(name)[0].region;
+    expect(main('High-to-Low Cable Fly')).toBe('Lower Chest');
+    expect(main('Low-to-High Cable Fly')).toBe('Upper Chest');
+    expect(main('Cable Flyes')).toBe('Mid Chest');
+    expect(main('Cable Rear-Delt Fly')).toBe('Rear Delts');
+    expect(main('Reverse Cable Fly')).toBe('Rear Delts');
   });
 });

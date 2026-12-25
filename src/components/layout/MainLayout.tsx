@@ -69,12 +69,9 @@ export function MainLayout({ children, showBack, backTo, hideNav = false, wide =
           </Box>
         </Box>
       )}
-      <Box component="main" sx={{ px: PAGE_GUTTER, py: { xs: 2, md: 3 }, width: '100%', minWidth: 0, overflowX: 'hidden' }}>
-        {showDataroomSubnav && (
-          <Box sx={{ width: '100%', maxWidth: WIDE_CONTENT_WIDTH, mx: 'auto' }}>
-            <DataroomSubnav />
-          </Box>
-        )}
+      {/* Clipped for the same reason as the root in index.css: the Dataroom tabs have to stick to the screen. */}
+      <Box component="main" sx={{ px: PAGE_GUTTER, py: { xs: 2, md: 3 }, width: '100%', minWidth: 0, overflowX: isDataroom ? 'clip' : 'hidden' }}>
+        {showDataroomSubnav && <DataroomSubnav />}
         <Box sx={{ width: '100%', maxWidth: contentMaxWidth, mx: 'auto', minWidth: 0 }}>
           {children}
         </Box>

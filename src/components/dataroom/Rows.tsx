@@ -1,0 +1,74 @@
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { formatNumber } from '@/lib/dataroom/format';
+import { cn } from '@/lib/utils';
+
+interface RowProps {
+  title: ReactNode;
+  detail?: ReactNode;
+  value?: ReactNode;
+  valueDetail?: ReactNode;
+  /** Small graphic between the text and the value. */
+  graphic?: ReactNode;
+  to?: string;
+  onClick?: () => void;
+}
+
+/** One line of a list: what it is on the left, its number on the right. */
+export function Row({ title, detail, value, valueDetail, graphic, to, onClick }: RowProps) {
+  const content = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{title}</span>
+        {detail && <span className="type-caption mt-0.5 block tabular-nums">{detail}</span>}
+      </span>
+      {graphic}
+      {value != null && (
+        <span className="shrink-0 text-right">
+          <span className="block text-sm font-semibold tabular-nums">{value}</span>
+          {valueDetail && <span className="type-caption mt-0.5 block tabular-nums">{valueDetail}</span>}
+        </span>
+      )}
+      {(to || onClick) && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+    </>
+  );
+  const look = 'flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left';
+  if (to) return <Link to={to} className={cn(look, 'transition-colors hover:bg-muted/50')}>{content}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={cn(look, 'transition-colors hover:bg-muted/50')}>{content}</button>;
+  return <div className={look}>{content}</div>;
+}
+
+interface RowListProps<T> {
+  items: T[];
+  keyOf: (item: T) => string;
+  /** Rows shown at first. */
+  initial?: number;
+  children: (item: T) => ReactNode;
+}
+
+const STEP = 20;
+
+/** A card of rows that starts short and grows on request. */
+export function RowList<T>({ items, keyOf, initial = 8, children }: RowListProps<T>) {
+  const [limit, setLimit] = useState(initial);
+  // Hiding one or two rows behind a button takes more room than showing them.
+  const shown = items.length <= limit + 2 ? items : items.slice(0, limit);
+  const left = items.length - shown.length;
+  const button = 'inline-flex min-h-11 items-center px-4 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground';
+  return (
+    <div className="surface-card overflow-hidden">
+      <ul className="divide-y divide-border">
+        {shown.map(item => <li key={keyOf(item)}>{children(item)}</li>)}
+      </ul>
+      {(left > 0 || limit > initial) && (
+        <div className="flex items-center justify-between border-t border-border">
+          {left > 0 && <button type="button" onClick={() => setLimit(limit + STEP)} className={button}>Show {left <= STEP + 2 ? `the last ${left}` : `${STEP} more`}</button>}
+          {limit > initial
+            ? <button type="button" onClick={() => setLimit(initial)} className={cn(button, 'ml-auto')}>Show fewer</button>
+            : <span className="type-caption px-4 tabular-nums">{shown.length} of {formatNumber(items.length)}</span>}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -53,7 +53,7 @@ export const LogGrid = memo(function LogGrid({ timeline }: { timeline: BodyTimel
         <thead>
           <tr>
             <th className="w-[4.75rem]"><span className="sr-only">Kind</span></th>
-            {shown.map(month => <th key={month.start} scope="col" className="pb-0.5 text-center text-[11px] font-medium text-muted-foreground"><span aria-hidden>{format(parseDateKey(month.start), 'MMMMM')}</span><span className="sr-only">{format(parseDateKey(month.start), 'MMMM yyyy')}</span></th>)}
+            {shown.map(month => <th key={month.start} scope="col" className="pb-0.5 text-center text-xs font-medium text-muted-foreground"><span aria-hidden>{format(parseDateKey(month.start), 'MMMMM')}</span><span className="sr-only">{format(parseDateKey(month.start), 'MMMM yyyy')}</span></th>)}
             <th className="w-11"><span className="sr-only">Total</span></th>
           </tr>
         </thead>

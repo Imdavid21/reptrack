@@ -1,13 +1,15 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { ChevronDown, Pause, Play } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
+import { LoadError, NothingLogged } from '@/components/dataroom/DataroomStates';
+import { Disclosure } from '@/components/dataroom/Disclosure';
+import { Segmented } from '@/components/dataroom/Segmented';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import { BODY_REGIONS, type BodyRegion } from '@/lib/avatar/bodyMesh';
 import type { BodyModel } from '@/lib/avatar/bodyShape';
 import { blendShapes, createShapeTrack } from '@/lib/avatar/shapeTrack';
 import { DOMAINS, inkAt, liftsAt, loggedPerDay, middleGain, totalsAt, type BodyTimeline, type InkLayer } from '@/lib/avatar/timeline';
 import { formatChange, formatDay, formatFixed, formatFullDay, formatNumber, plural, sentenceCase } from '@/lib/dataroom/format';
-import { cn } from '@/lib/utils';
 import { BodyStage } from './BodyStage';
 import type { RingDays } from './bodyScene';
 import { LAYERS, readLayer } from './layers';
@@ -21,30 +23,16 @@ import { WeekTiles } from './WeekTiles';
 /** Weight difference at which the comparison outline is fully drawn. */
 const GHOST_KG = 3;
 const PLAY_MS = 13_000;
+const LAYER_OPTIONS = LAYERS.map(({ key, label }) => ({ value: key, label }));
 
 /** The person's body as their log describes it, on any day from the first entry to today, and at the goal. */
 export function BodyProgress() {
   const { timeline, isLoading, error, refetch } = useBodyTimeline();
   const model = useBodyModel();
 
-  if (error) {
-    return (
-      <div className="surface-card p-5">
-        <h2 className="text-lg font-bold">Your log could not be loaded</h2>
-        <p className="type-supporting mt-1">Check the connection, then try again.</p>
-        <button type="button" onClick={() => refetch()} className="btn-brutalist mt-4">Try again</button>
-      </div>
-    );
-  }
+  if (error) return <LoadError onRetry={refetch} />;
   if (isLoading || model.isLoading) return <LoadingStage />;
-  if (!timeline) {
-    return (
-      <div className="surface-card p-5">
-        <h2 className="text-lg font-bold">Nothing logged yet</h2>
-        <p className="type-supporting mt-1">Log your weight, a workout or a meal and your body appears here.</p>
-      </div>
-    );
-  }
+  if (!timeline) return <NothingLogged>Log your weight, a workout or a meal and your body appears here.</NothingLogged>;
   return <BodyView timeline={timeline} model={model.data ?? null} />;
 }
 
@@ -191,11 +179,7 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
 
         <section aria-label="Muscles" className="mt-6 space-y-5 lg:mt-0">
           <div>
-            <div role="group" aria-label="What the lines show" className="grid grid-cols-3 rounded-xl bg-muted p-1">
-              {LAYERS.map(item => (
-                <button key={item.key} type="button" aria-pressed={layer === item.key} onClick={() => setLayer(item.key)} className={cn('min-h-9 rounded-lg text-sm font-semibold transition-colors', layer === item.key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{item.label}</button>
-              ))}
-            </div>
+            <Segmented label="What the lines show" options={LAYER_OPTIONS} value={layer} onChange={setLayer} />
             <p className="metric-context mt-2.5 flex items-center gap-2.5 text-pretty"><LineKey />{legend}</p>
           </div>
           <MuscleGrid timeline={timeline} layer={layer} day={listDate} ink={listInk} selected={selected} onSelect={setSelected} onShow={showFigure} />
@@ -268,11 +252,10 @@ function HowItIsDrawn({ timeline }: { timeline: BodyTimeline }) {
     ...(inches.length ? [['Read as inches', `${inches.map(checkin => `${formatDay(days[checkin.day])} was saved with a waist of ${formatNumber((checkin.girths.waist ?? 0) / 2.54, 1)} cm, so its tape sizes are treated as inches`).join('. ')}. The saved entry is unchanged.`]] : []),
   ];
   return (
-    <details className="group surface-card">
-      <summary className="box-border flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">How the figure is drawn<ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden /></summary>
+    <Disclosure title="How the figure is drawn">
       <dl className="space-y-3 px-4 pb-4">
         {items.map(([term, text]) => <div key={term}><dt className="text-sm font-semibold">{term}</dt><dd className="type-supporting">{text}</dd></div>)}
       </dl>
-    </details>
+    </Disclosure>
   );
 }

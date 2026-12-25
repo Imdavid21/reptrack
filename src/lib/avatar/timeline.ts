@@ -1,5 +1,6 @@
 /**
- * Everything a person has logged, laid out as one value per day, so the avatar can stand at any date.
+ * Everything a person has logged, laid out as one value per day, so the avatar can stand at any date and the Dataroom
+ * can read any range without asking the server again.
  *
  * Pure functions. Absent data stays absent: a day without a log is `null` or unlogged, never zero.
  */
@@ -20,12 +21,16 @@ export interface TimelineInput {
   gender?: string | null;
   metrics: { date: string; bodyweight: number | null; sleepHours: number | null; extras: number }[];
   checkins: ({ date: string; bodyFatPercent: number | null } & TapeReadings)[];
-  sets: { date: string; exercise: string; weight: number; reps: number }[];
-  workouts: { date: string; minutes: number; rated: boolean }[];
-  activities: { date: string; type: string; minutes: number; km: number }[];
-  meals: { date: string; calories: number; protein: number }[];
+  sets: { date: string; exercise: string; weight: number; reps: number; workoutId?: string }[];
+  workouts: { date: string; minutes: number; rated: boolean; id?: string; name?: string }[];
+  activities: { date: string; type: string; minutes: number; km: number; calories?: number; id?: string }[];
+  /** A nutrient that was not recorded for a meal is left out, which is not the same as 0. */
+  meals: ({ date: string; calories: number } & Partial<Record<Nutrient, number>>)[];
   water: { date: string; litres: number }[];
 }
+
+export const NUTRIENTS = ['protein', 'carbs', 'fat', 'fibre', 'sugar', 'sodium', 'potassium', 'caffeine'] as const;
+export type Nutrient = (typeof NUTRIENTS)[number];
 
 /** What can be logged, in the order the app lists it. */
 export const DOMAINS = ['weight', 'training', 'activity', 'food', 'water', 'sleep', 'checkins'] as const;
@@ -38,13 +43,25 @@ export interface DomainTrack {
   amounts: Float32Array;
 }
 
+export interface LoggedSet { day: number; weight: number; reps: number; workoutId?: string }
+
 export interface LiftTrack {
   exercise: string;
   regions: { region: BodyRegion; fraction: number }[];
   /** Best set of each session, oldest first. */
   sessions: { day: number; strength: number; weight: number; reps: number }[];
-  /** Day index of every set, oldest first. */
-  setDays: number[];
+  /** Every set, oldest first. */
+  sets: LoggedSet[];
+}
+
+export interface LoggedWorkout { day: number; id?: string; name: string; minutes: number }
+export interface LoggedActivity { day: number; id?: string; type: string; minutes: number; km: number; calories: number }
+
+export interface NutrientTrack {
+  /** Total per day, in grams or milligrams. */
+  amounts: Float32Array;
+  /** Meals per day that recorded it. */
+  meals: Uint16Array;
 }
 
 export interface MeasuredCheckin {
@@ -67,7 +84,11 @@ export interface BodyTimeline {
   goal: { weightKg: number; bodyFatPercent: number } | null;
   checkins: MeasuredCheckin[];
   domains: Record<Domain, DomainTrack>;
-  protein: Float32Array;
+  nutrients: Record<Nutrient, NutrientTrack>;
+  /** Oldest first. */
+  workouts: LoggedWorkout[];
+  /** Oldest first. */
+  activities: LoggedActivity[];
   distanceKm: Float32Array;
   workoutCounts: Uint8Array;
   trainingMinutes: Float32Array;
@@ -122,19 +143,28 @@ export function buildBodyTimeline(input: TimelineInput): BodyTimeline | null {
     for (let i = 0; i < row.extras; i++) log('checkins', row.date, 1);
   }
 
-  const protein = new Float32Array(count), distanceKm = new Float32Array(count), trainingMinutes = new Float32Array(count);
+  const distanceKm = new Float32Array(count), trainingMinutes = new Float32Array(count);
   const workoutCounts = new Uint8Array(count);
+  const nutrients = Object.fromEntries(NUTRIENTS.map(nutrient => [nutrient, { amounts: new Float32Array(count), meals: new Uint16Array(count) }])) as Record<Nutrient, NutrientTrack>;
   for (const meal of input.meals) {
     const day = log('food', meal.date, meal.calories);
-    if (day >= 0) protein[day] += meal.protein;
+    if (day < 0) continue;
+    for (const nutrient of NUTRIENTS) {
+      const amount = meal[nutrient];
+      if (amount === undefined) continue;
+      nutrients[nutrient].amounts[day] += amount;
+      nutrients[nutrient].meals[day]++;
+    }
   }
   for (const drink of input.water) log('water', drink.date, drink.litres);
-  for (const workout of input.workouts) {
-    const day = at(workout.date);
+  const workouts: LoggedWorkout[] = [];
+  for (const { date, id, name = '', minutes, rated } of input.workouts) {
+    const day = at(date);
     if (day < 0) continue;
+    workouts.push({ day, id, name, minutes });
     workoutCounts[day]++;
-    trainingMinutes[day] += workout.minutes;
-    if (workout.rated) log('checkins', workout.date, 1);
+    trainingMinutes[day] += minutes;
+    if (rated) log('checkins', date, 1);
   }
 
   const daily = new Float64Array(count * BODY_REGIONS.length);
@@ -142,9 +172,11 @@ export function buildBodyTimeline(input: TimelineInput): BodyTimeline | null {
     const r = REGION_INDEX.get(region);
     if (r !== undefined) daily[day * BODY_REGIONS.length + r] += sets;
   };
+  const activities: LoggedActivity[] = [];
   for (const activity of input.activities) {
     const day = log('activity', activity.date, activity.minutes);
     if (day < 0) continue;
+    activities.push({ day, id: activity.id, type: activity.type, minutes: activity.minutes, km: activity.km, calories: activity.calories ?? 0 });
     distanceKm[day] += activity.km;
     for (const { muscle, sets } of activityMuscleSets({ activity_type: activity.type, duration_minutes: activity.minutes })) credit(day, muscle, sets);
   }
@@ -152,7 +184,7 @@ export function buildBodyTimeline(input: TimelineInput): BodyTimeline | null {
   const weight = weightTrack(weighIns, count, input.startWeightKg);
   const lifts = buildLifts(input.sets, at, weight[count - 1]);
   for (const set of input.sets) log('training', set.date, 1);
-  for (const lift of lifts) for (const day of lift.setDays) for (const { region, fraction } of lift.regions) credit(day, region, fraction);
+  for (const lift of lifts) for (const { day } of lift.sets) for (const { region, fraction } of lift.regions) credit(day, region, fraction);
   const muscleTotals = new Float64Array((count + 1) * BODY_REGIONS.length);
   for (let i = 0; i < daily.length; i++) muscleTotals[i + BODY_REGIONS.length] = muscleTotals[i] + daily[i];
 
@@ -165,7 +197,9 @@ export function buildBodyTimeline(input: TimelineInput): BodyTimeline | null {
   const goalWeight = Number(input.goalWeightKg);
 
   return {
-    days, heightCm, weight, weighIns, checkins, domains, protein, distanceKm, workoutCounts, trainingMinutes, lifts, muscleTotals,
+    days, heightCm, weight, weighIns, checkins, domains, nutrients, distanceKm, workoutCounts, trainingMinutes, lifts, muscleTotals,
+    workouts: workouts.sort((a, b) => a.day - b.day),
+    activities: activities.sort((a, b) => a.day - b.day),
     bodyFat: weight.map((kg, day) => fatAt(kg, day)),
     bodyFatIsMeasured: measuredFat.length > 0,
     goal: goalWeight > 0 ? { weightKg: goalWeight, bodyFatPercent: fatAt(goalWeight, count - 1) } : null,
@@ -232,10 +266,10 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
     let lift = byExercise.get(set.exercise);
     if (!lift) {
       const regions = getMuscleSubRegions(set.exercise).filter(({ region }) => REGION_INDEX.has(region)) as LiftTrack['regions'];
-      lift = { exercise: set.exercise, regions, sessions: [], setDays: [] };
+      lift = { exercise: set.exercise, regions, sessions: [], sets: [] };
       byExercise.set(set.exercise, lift);
     }
-    lift.setDays.push(day);
+    lift.sets.push({ day, weight: set.weight, reps: set.reps, workoutId: set.workoutId });
     const strength = setStrength(set, bodyweight);
     if (strength <= 0) continue;
     const session = lift.sessions.find(item => item.day === day);
@@ -243,10 +277,10 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
     else if (strength > session.strength) Object.assign(session, { strength, weight: set.weight, reps: set.reps });
   }
   for (const lift of byExercise.values()) {
-    lift.setDays.sort((a, b) => a - b);
+    lift.sets.sort((a, b) => a.day - b.day);
     lift.sessions.sort((a, b) => a.day - b.day);
   }
-  return [...byExercise.values()].sort((a, b) => b.setDays.length - a.setDays.length);
+  return [...byExercise.values()].sort((a, b) => b.sets.length - a.sets.length);
 }
 
 /**
@@ -304,7 +338,7 @@ export function liftsAt(timeline: BodyTimeline, day: number, region?: BodyRegion
   const lifts: RegionLift[] = [];
   for (const lift of timeline.lifts) {
     const share = region ? lift.regions.find(item => item.region === region)?.fraction : 1;
-    const sets = share ? lift.setDays.filter(setDay => setDay <= day).length : 0;
+    const sets = share ? lift.sets.filter(set => set.day <= day).length : 0;
     if (share && sets) lifts.push({ exercise: lift.exercise, sets, credit: sets * share, gain: liftGain(lift, day) });
   }
   return lifts.sort((a, b) => b.credit - a.credit);
@@ -350,7 +384,7 @@ export interface WeekSummary {
   sleepHours: number | null;
 }
 
-const sumDays = (values: ArrayLike<number>, from: number, to: number) => {
+export const sumDays = (values: ArrayLike<number>, from: number, to: number) => {
   let total = 0;
   for (let day = Math.max(0, from); day <= to; day++) total += values[day];
   return total;
@@ -371,7 +405,7 @@ export function weekAt(timeline: BodyTimeline, day: number): WeekSummary {
     activeMinutes: Math.round(sumDays(domains.activity.amounts, from, day) + sumDays(timeline.trainingMinutes, from, day)),
     km: sumDays(timeline.distanceKm, from, day),
     calories: perLoggedDay(domains.food.amounts, 'food'),
-    protein: perLoggedDay(timeline.protein, 'food'),
+    protein: perLoggedDay(timeline.nutrients.protein.amounts, 'food'),
     litres: perLoggedDay(domains.water.amounts, 'water'),
     sleepHours: perLoggedDay(domains.sleep.amounts, 'sleep'),
   };
@@ -396,7 +430,7 @@ export function totalsAt(timeline: BodyTimeline, day: number): RunningTotals {
     workouts: sumDays(timeline.workoutCounts, 0, day),
     activeMinutes: Math.round(sumDays(domains.activity.amounts, 0, day) + sumDays(timeline.trainingMinutes, 0, day)),
     km: sumDays(timeline.distanceKm, 0, day),
-    proteinKg: sumDays(timeline.protein, 0, day) / 1000,
+    proteinKg: sumDays(timeline.nutrients.protein.amounts, 0, day) / 1000,
     litres: sumDays(domains.water.amounts, 0, day),
     loggedDays,
     records: Object.fromEntries(DOMAINS.map(domain => [domain, sumDays(domains[domain].counts, 0, day)])) as Record<Domain, number>,

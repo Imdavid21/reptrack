@@ -6,6 +6,7 @@ import { useUserPreferences } from './useUserPreferences';
 import { buildBodyTimeline } from '@/lib/avatar/timeline';
 import { toTimelineInput, type TimelineRows } from '@/lib/avatar/timelineRows';
 import { localDateKey } from '@/lib/dateKey';
+import { readGoals } from '@/lib/dataroom/goals';
 import { fetchAllRows } from '@/lib/supabasePaging';
 
 /**
@@ -32,7 +33,7 @@ export function useBodyTimeline() {
     queryFn: async () => {
       const [sessions, habits] = await Promise.all([
         fetchAllRows<TimelineRows['workouts'][number]>((from, to) => supabase.from('workouts')
-          .select('id,date,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
+          .select('id,date,day_name,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
         fetchAllRows<TimelineRows['habits'][number]>((from, to) => supabase.from('habits')
           .select('workout_id,energy_level,pullups,supplements,water_intake,workouts!inner(user_id)').eq('workouts.user_id', userId).order('id').range(from, to)),
       ]);
@@ -56,13 +57,13 @@ export function useBodyTimeline() {
     ...options,
     queryKey: ['manual-burns', user?.id, 'timeline'],
     queryFn: () => fetchAllRows<TimelineRows['activities'][number]>((from, to) => supabase.from('calorie_burns')
-      .select('date,activity_type,duration_minutes,distance_km').eq('user_id', userId).eq('source', 'manual').order('id').range(from, to)),
+      .select('id,date,activity_type,duration_minutes,distance_km,calories').eq('user_id', userId).eq('source', 'manual').order('id').range(from, to)),
   });
   const meals = useQuery({
     ...options,
     queryKey: ['meals', user?.id, 'timeline'],
     queryFn: () => fetchAllRows<TimelineRows['meals'][number]>((from, to) => supabase.from('meals')
-      .select('date,calories,protein').eq('user_id', userId).order('id').range(from, to)),
+      .select('date,calories,protein,carbs,fat,fiber,sugar,sodium,potassium,caffeine').eq('user_id', userId).order('id').range(from, to)),
   });
   const water = useQuery({
     ...options,
@@ -96,9 +97,11 @@ export function useBodyTimeline() {
     });
   }, [today, preferences, metrics.data, workouts.data, sets.data, activities.data, meals.data, water.data, checkins.data]);
 
+  const goals = useMemo(() => readGoals(preferences), [preferences]);
   return {
     /** Null while loading, and also when nothing has been logged yet. */
     timeline,
+    goals,
     isLoading: preferencesLoading || queries.some(query => query.isLoading),
     error: preferencesError ?? queries.find(query => query.error)?.error ?? null,
     refetch: () => Promise.all([refetchPreferences(), ...queries.map(query => query.refetch())]),

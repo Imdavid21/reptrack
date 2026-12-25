@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MiniBars } from '@/components/dataroom/Bars';
 import { totalsAt, weekAt, type BodyTimeline, type Domain, type RunningTotals, type WeekSummary } from '@/lib/avatar/timeline';
 import { formatDay, formatFixed, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
 
@@ -43,7 +44,7 @@ export const WeekTiles = memo(function WeekTiles({ timeline, day }: { timeline: 
           <button key={tile.unit} type="button" onClick={() => navigate(`/app/dataroom/${tile.path}`)} className="surface-card interactive-surface flex min-w-0 flex-col p-4 text-left">
             <span className="block text-xl font-bold leading-6 tracking-tight">{empty ? tile.missing : <>{tile.show(value)} <span className="metric-unit">{tile.unit}</span></>}</span>
             <span className="metric-context mt-1 block">{empty ? lastLogged(timeline, tile.domain, day) : `${tile.total(totals)} since ${since}`}</span>
-            <WeekBars values={weeks.map(item => item && tile.read(item))} />
+            <MiniBars values={weeks.map(item => item && tile.read(item))} className="mt-auto h-9 pt-3" />
           </button>
         );
       })}
@@ -55,20 +56,4 @@ function lastLogged(timeline: BodyTimeline, domain: Domain, day: number): string
   const { counts } = timeline.domains[domain];
   for (let i = day; i >= 0; i--) if (counts[i]) return `last logged ${formatDay(timeline.days[i])}`;
   return 'nothing logged yet';
-}
-
-/** Twelve weeks at a glance. A week without data is a bare baseline, not a bar of zero height. */
-function WeekBars({ values }: { values: (number | null)[] }) {
-  const top = Math.max(...values.map(value => value ?? 0));
-  return (
-    <span aria-hidden className="mt-auto flex h-9 items-end gap-[3px] pt-3">
-      {values.map((value, i) => (
-        <span
-          key={i}
-          className={value ? `min-h-[3px] flex-1 rounded-t-[2px] ${i === values.length - 1 ? 'bg-foreground' : 'bg-foreground/25'}` : 'h-px flex-1 bg-border'}
-          style={value ? { height: `${value / top * 100}%` } : undefined}
-        />
-      ))}
-    </span>
-  );
 }

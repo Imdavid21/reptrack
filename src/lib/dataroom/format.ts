@@ -28,3 +28,12 @@ export function formatMinutes(minutes: number): string {
 export const sentenceCase = (name: string) => name.charAt(0) + name.slice(1).toLowerCase();
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatNumber(count)} ${count === 1 ? one : many}`;
+
+/** "+1.4", "−0.9", "0.0" with exactly `digits` decimals. */
+export function formatSigned(value: number, digits: number): string {
+  const text = formatFixed(Math.abs(value), digits);
+  return Number(value.toFixed(digits)) === 0 ? text : `${value < 0 ? '−' : '+'}${text}`;
+}
+
+/** "86.4 cm", "20%" */
+export const withUnit = (value: string, unit?: string) => (unit ? `${value}${unit === '%' ? '' : ' '}${unit}` : value);
