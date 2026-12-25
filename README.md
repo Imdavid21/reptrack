@@ -49,16 +49,16 @@ An optional **Advanced Mode** adds progression automation, training blocks, spec
 |---|---|
 | **Today** | Daily state, bodyweight, sleep, water, food, deficit/energy, activity, check-ins, and next workout. |
 | **Train** | Start or resume a session, log sets quickly, follow targets, use rest timing, and finish safely. |
-| **Dataroom** | Understand trends, progression, nutrition, recovery, activity, records, history, and evidence. |
+| **Dataroom** | See progress as a 3D figure drawn from everything logged, then body, training, records, food, recovery, activity, history and patterns in detail. |
 
 ### Secondary surfaces
 
 | Surface | Purpose |
 |---|---|
 | **Settings** | Profile, goals, nutrition targets, deficit mode, device behaviour, data management, MCP and advanced controls. |
-| **Performance Lab** | Advanced Mode home for progression, blocks, cut control, specialization, recovery, experiments, utilities and coach evidence. |
+| **Lab** | Advanced Mode home: how workouts are planned, the next workout, training blocks, experiments and small tools. |
 | **Workout detail** | Review or edit a completed workout and its sets. |
-| **Timeline** | Chronological cross-domain history. |
+| **History** | Every logged day, newest first, with corrections in place. |
 | **Exercise detail** | Exercise-level history and progression evidence. |
 
 Legacy Progress, Insights, Analytics and History entry points resolve into the Dataroom hierarchy rather than existing as separate analytical products.
@@ -115,23 +115,24 @@ Legacy Progress, Insights, Analytics and History entry points resolve into the D
 | Manual protein target | Same explicit manual/automatic behaviour as calories. |
 | Goal history | Changes to tracked goals keep effective dates so historical comparisons do not use today's goal retroactively. |
 | Activity burn | Records activity and workout burn separately from intake. |
-| Logged-day nutrition averages | Dataroom labels averages as based on logged days rather than claiming complete intake coverage. |
+| Full-day food averages | Averages use days with at least 1,000 kcal logged and leave out today, so half-logged days do not lower them. |
 
 ## Analysis and history
 
 | Feature | What it does |
 |---|---|
-| Bodyweight trend | Raw measurements plus a 7-day trend view. |
-| Training frequency | Workouts and training days over the selected range. |
-| Set distribution | Factual exposure by muscle/body area. |
-| Exercise progression | Session-to-session movement history and progression state. |
-| Records | Personal-record review separated from the main analysis feed. |
-| Nutrition analysis | Logged calories, protein, macros and target adherence with coverage awareness. |
-| Recovery analysis | Sleep and related training/recovery evidence. |
-| Activity analysis | Stored cardio/activity totals and duration. |
-| Cross-domain timeline | Workouts, body, nutrition, recovery and activity in one history surface. |
-| Evidence disclosures | Analytical findings can show signal, evidence, interpretation and confidence. |
-| Range control | Shared date-range behaviour across Dataroom surfaces. |
+| Progress figure | A black-and-white 3D figure shaped by weight, measurements and lifts, for any day of the log. |
+| What stands out | The few statements that matter now, each with its numbers and a link to the page behind it. |
+| Bodyweight trend | Raw weigh-ins plus a smoothed line, the pace and the distance to the goal. |
+| Training | Workouts, sets and time over the range, and sets per muscle against a weekly target. |
+| Lift progress | Every lift against its earlier sessions, with the set that decided it. |
+| Records | The best set of every exercise and what was new in the last 30 days. |
+| Food | Calories, macros and other nutrients on days with a full log, and the log checked against the scale. |
+| Recovery | Sleep, rest days and training load against the weeks before. |
+| Activity | Time and distance by type of activity. |
+| Patterns | What goes together in the log, what makes no difference and what cannot be said yet. |
+| History | Every entry by day; weigh-ins, sleep, activities, measurements and workouts can be corrected there. |
+| Range control | One range, from 7 days to a year, shared by the Dataroom pages and compared with the same time before. |
 
 ## Platform and reliability
 
@@ -160,7 +161,7 @@ RepTrack can be used to:
 - compare observed weight-loss rate with the configured direction;
 - track calories and protein while keeping incomplete food logging explicit;
 - combine training, recovery and activity evidence before changing calories;
-- use Advanced Cut Control and Goal Runway to see whether the current trajectory is directionally aligned;
+- see the pace toward the goal weight on Body, and whether the food log and the scale agree;
 - simulate a different calorie deficit before changing the real target;
 - export a Coach Report or pull the same evidence through MCP for an external ChatGPT review.
 
@@ -168,7 +169,7 @@ RepTrack can be used to:
 
 RepTrack can be used to:
 
-- follow a PPL program and preserve exercise progression history;
+- follow a program and preserve exercise progression history;
 - identify exercises that are progressing, stable or regressing;
 - view set exposure by muscle group;
 - mark up to several specialization areas in Advanced Mode;
@@ -190,12 +191,7 @@ RepTrack can be used to:
 
 ## Training when time is limited
 
-Advanced session preflight supports:
-
-- **30 min** compressed sessions;
-- **45 min** sessions;
-- **Full** programmed sessions;
-- a manual `-1 / 0 / +1` set-per-exercise override before starting.
+With Advanced Mode on, the plan before a workout offers 30 min, 45 min, 1 h, the full workout and an extra-long one. How many sets fit follows from the user's own time per set.
 
 The actual Train screen remains minimal after the plan is chosen.
 
@@ -208,7 +204,7 @@ RepTrack can combine:
 - exercise regression count;
 - recent workout density;
 
-into a deload signal. It is deliberately a review signal rather than an automatic claim that the user is overtrained.
+into a deload signal for a connected assistant. It is deliberately a review signal rather than an automatic claim that the user is overtrained. In the app, Recovery shows the sleep, rest days and training load behind it.
 
 ## External ChatGPT coaching
 
@@ -328,331 +324,158 @@ During training, the app can publish the current session state for external MCP 
 
 `/app/dataroom`
 
-Dataroom is the single analytical layer of RepTrack.
+Everything the log can say about progress, in black and white like the figure that opens it. The pages share one set of parts (`src/components/dataroom`) and one dataset of everything ever logged (`src/lib/avatar/timeline.ts`, read by `useBodyTimeline`), so a number is the same on every page. Every chart can be read by touch, mouse and keyboard, and has its values in a list as well.
 
-It replaces the old mental model of separate Progress, Insights, Analytics and Data Room pages.
+## Overview
 
-## Dataroom home
+A 3D figure stands for the body on one day. Drag the timeline or press play to watch it change from the first entry to today, and on to the goal.
 
-The home combines:
+What shapes it:
 
-1. **Current Read**
-2. **What Changed**
-3. **What Matters**
-4. **Evidence**
-5. **Explore**
-6. **Timeline**
+| Part | Comes from |
+|---|---|
+| Overall size | the smoothed bodyweight and the height |
+| Waist, chest, arms, calves | body measurements where there are any, otherwise estimated from weight and body fat |
+| Muscle size and definition | estimated strength of the lifts that train the muscle, and body fat |
+| Lines on the skin | sets per muscle in the last 7 days against the weekly target, strength gained, or everything so far |
+| Outline around it | the shape at the first weigh-in |
+| Ring on the floor | one mark per day, longer when more was logged |
 
-The product aims to answer the question before asking the user to inspect charts.
+Values that were not measured are marked "est.". **How the figure is drawn**, at the end of the page, explains this in the app. The mesh is built by `scripts/avatar` (see its README for the source and its licence).
+
+Below the figure: the last 7 days next to the eleven weeks before, **What stands out**, and a calendar of how much was logged.
 
 ## Body
 
 `/app/dataroom/body`
 
-- latest bodyweight;
-- raw weight series;
-- 7-day trend;
-- range change;
-- observed direction/rate where data is sufficient;
-- no automatic body-fat inference from weight alone.
+Weight with its smoothed line and goal, the pace, measurements over time and all weigh-ins. Body fat comes from a measurement or is marked as an estimate.
 
 ## Training
 
 `/app/dataroom/training`
 
-- workouts;
-- working sets;
-- average duration;
-- training distribution;
-- exercise progression;
-- recent sessions;
-- deep links to exercise and workout history.
-
-## Exercise
-
-`/app/dataroom/exercise/:exercise`
-
-- historical sessions;
-- comparable load/rep evidence;
-- estimated strength trend;
-- record context;
-- exercise-family semantics where appropriate.
-
-## Nutrition
-
-`/app/dataroom/nutrition`
-
-- logged days;
-- calories per logged day;
-- protein per logged day;
-- macros;
-- target-hit evidence;
-- coverage-aware interpretation.
-
-## Recovery
-
-`/app/dataroom/recovery`
-
-- sleep history;
-- recent recovery evidence;
-- training/recovery patterns where enough data exists;
-- no causal claim merely because two metrics move together.
-
-## Activity
-
-`/app/dataroom/activity`
-
-- logged activities;
-- duration;
-- distance;
-- stored/estimated active calories where available.
+Workouts, sets and time per day, week or month; the last workout; sets per muscle against a weekly target; every lift with its change; all workouts of the range.
 
 ## Records
 
 `/app/dataroom/records`
 
-A focused PR surface instead of mixing every record into the Dataroom home.
+What was new in the last 30 days, then the best set of every exercise: the heaviest, or the most reps or longest hold where no weight is used.
 
-## Explore
+## Exercise
+
+`/app/dataroom/exercise/:exercise`
+
+Progress of one exercise over time, all its sessions, its variations and what it trains. Weighted, bodyweight, assisted and timed exercises are each read in their own unit.
+
+## Food
+
+`/app/dataroom/nutrition`
+
+Calories, protein, carbs, fat and water against their targets, other nutrients, weekdays, and what the food log predicts for the weight next to what the scale says.
+
+## Recovery
+
+`/app/dataroom/recovery`
+
+Sleep, rest days from lifting, and the last 7 days against an average week of the 4 weeks before.
+
+## Activity
+
+`/app/dataroom/activity`
+
+Walks, runs, rides and boxing: time, distance, speed and estimated energy. Times that were worked out from the distance are marked and left out of average speeds.
+
+## History
+
+`/app/dataroom/history`
+
+Every day with an entry, newest first, by month and by kind. Weigh-ins, sleep, activities and measurements are corrected in place; a workout opens on its own page.
+
+## Patterns
 
 `/app/dataroom/explore`
 
-Deeper analytics and secondary visualisations live here so the main Dataroom remains readable.
+Compares things that were logged on the same days or weeks, such as sleep and strength. It says what goes together, what makes no difference, and what the log cannot answer yet. It never claims a cause.
 
-## Timeline
-
-`/app/dataroom/timeline`
-
-Chronological history across training, body, nutrition, recovery and activity.
-
-## Workout detail
+## Workout
 
 `/app/dataroom/workout/:workoutId`
 
-Read-first workout review with an explicit edit mode, set-level changes and completion comparison.
+A finished workout, each lift against the last time it was done. Its name, start, length and sets can be corrected, and it can be deleted.
 
 ---
 
 # Advanced Mode
 
-Advanced Mode is opt-in from **Settings → Advanced Mode**. It is off by default.
+Advanced Mode is opt-in, from **Settings** or the **Lab** tab of the Dataroom. It is off by default.
 
-When enabled, `/app/lab` becomes available.
+## Lab
 
-## Performance Lab
+`/app/dataroom/lab`
 
-The Lab is a visual control surface rather than a second dashboard full of prose.
+- how many sets a planned workout gets, and which muscles get one more set in each of their exercises;
+- the next workout with the load and reps to aim for on every lift, and why;
+- training blocks and experiments;
+- tools: planned against done, what if, usual meals, plates, gyms and the coach report.
 
-It links to:
-
-- ChatGPT / MCP;
-- What-if simulator;
-- Food Autopilot;
-- Smart Plate Calculator;
-- Gym Profiles;
-- Flight Recorder;
-- Coach Report;
-- data import/export.
-
-## Progression Autopilot
-
-For each repeatedly logged exercise it derives:
-
-- latest comparable performance;
-- previous comparable performance;
-- estimated 1RM change;
-- state: `learning`, `progressing`, `stable` or `regressed`;
-- a conservative next-load suggestion when progression evidence supports it.
-
-It does not overwrite completed logs.
+These settings apply to workouts started from Today. Started from Train, a workout has its normal sets.
 
 ## Training blocks
 
-Advanced Mode can create named blocks with:
-
-- focus;
-- start date;
-- end date;
-- state: planned, active or completed.
-
-Starting a new active block completes the previous active block rather than allowing multiple conflicting active blocks.
-
-## Cut Control
-
-Cut Control combines observed bodyweight trend with the configured weight goal and deficit context.
-
-It reports states such as:
-
-- learning;
-- slow;
-- on track;
-- fast;
-- gaining.
-
-It does not assume incomplete nutrition logs represent complete intake.
-
-## Goal Runway
-
-Goal Runway estimates time to the configured goal only when:
-
-- enough bodyweight evidence exists;
-- the observed rate is meaningful;
-- the observed direction actually points toward the goal.
-
-Otherwise ETA is intentionally blank.
-
-## Weak-point radar
-
-Shows factual muscle-group set exposure and highlights selected specialization areas.
-
-Set exposure is **not** labelled as a hypertrophy score or biological optimum.
-
-## Specialization Mode
-
-The user can choose priority muscles. The Advanced session planner can add specialization volume while keeping the user in control.
-
-No progress photos are required.
-
-## Deload signal
-
-A deload review can be raised when multiple independent signals stack up, including poor sleep, poor readiness, exercise regressions and unusually dense recent training.
-
-The feature asks for review rather than automatically replacing the training program.
-
-## Recovery pattern
-
-Compares recent sleep with the preceding period and exposes the delta as evidence for the wider decision process.
-
-## Advanced session preflight
-
-`/app/lab/session`
-
-Before a workout the user can choose:
-
-- 30 min;
-- 45 min;
-- Full.
-
-The planner compresses working volume around the available time and preserves a sensible floor for major movements.
-
-A manual `-1 / 0 / +1` set-per-exercise override remains available.
-
-## Warm-up Autopilot
-
-Builds a short warm-up ramp from the working load, typically around:
-
-- 40%;
-- 60%;
-- 80%.
-
-The load is informed by logged history when available. Warm-ups remain outside the main working-set logger.
-
-## Exercise purpose
-
-Advanced preflight gives each programmed movement a short reason such as:
-
-- chest compound;
-- back volume;
-- shoulders priority.
-
-This is intentionally compact.
-
-## Food Autopilot
-
-`/app/lab/food`
-
-Uses the user's own food history to surface:
-
-- frequent foods;
-- recurring breakfast/lunch/dinner/snack combinations;
-- historical average calories and protein;
-- one-tap logging of a reconstructed option.
-
-Autopilot-generated logs are excluded from the learning source so repeated one-tap use does not create a self-reinforcing feedback loop.
-
-No photography is required for this feature.
-
-## Gym Profiles
-
-`/app/lab/gyms`
-
-Stores per-user gym configurations:
-
-- gym name;
-- bar weight;
-- plate denominations;
-- default gym.
-
-Useful when switching between gyms with different bars or plate inventories.
-
-## Smart Plate Calculator
-
-`/app/lab/plates`
-
-Given a total desired load, it calculates plates per side from the selected gym profile.
-
-It also derives plate layouts for historical logged weights at read time, so old workout rows do not need to be rewritten.
-
-## What-if simulator
-
-`/app/lab/simulator`
-
-Lets the user change:
-
-- goal weight;
-- daily deficit;
-
-and see a static scenario for:
-
-- calorie target;
-- approximate weekly weight rate from the explicit energy assumption;
-- approximate time to target.
-
-It is labelled as a scenario, not a prediction.
+A block has a focus, a start and an end. While it runs and after it ends, the Lab compares the lifts and sets of its focus with the same time before. Starting a new block completes the running one.
 
 ## Experiments
 
-Advanced Mode can track lightweight experiments with:
+An experiment sets a goal for one logged value, such as sleep, protein, sets or volume, and a time to reach it. The Lab follows it from the log.
 
-- name;
-- metric;
-- baseline;
-- target;
-- start/end dates;
-- planned/active/completed/cancelled state.
+## Plan before a workout
 
-Example uses:
+`/app/dataroom/lab/session`
 
-- increase pull-up reps over 6 weeks;
-- test a higher sleep target;
-- monitor bench performance during a cut;
-- compare a specialization block with baseline performance.
+With Advanced Mode on, a workout started from Today opens with its plan:
 
-## Flight Recorder
+- 30 min, 45 min, 1 h, full or extra, with as many sets as fit at the user's own pace;
+- the load and reps to aim for on each lift, from its last session;
+- a short warm-up for the first two main lifts.
 
-`/app/lab/recorder`
+Sets and weights can still be changed while training.
 
-Shows recent sessions and coach-event history, including:
+## Planned against done
 
-- completed set count;
-- duration;
-- plan-vs-actual changes;
-- pain flags when stored;
-- completion percentage when available;
-- new coach events waiting for external review.
+`/app/dataroom/lab/recorder`
 
-## Session-quality coach events
+What each workout of the last 90 days had planned and what was done, lift by lift. Notes that wait for a connected assistant are listed there too.
 
-When Advanced Mode is enabled and a workout completes, RepTrack can enqueue a user-scoped event such as:
+## What if
+
+`/app/dataroom/lab/simulator`
+
+A goal weight and a daily deficit give the time it takes, the calories left to eat and the weight along the way. It is arithmetic with stated assumptions, not a prediction, and changes no goals.
+
+## Usual meals
+
+`/app/dataroom/lab/food`
+
+Foods the user has logged before, by meal and by how often, logged again with one tap. Meals logged this way are not counted as habits, so they do not reinforce themselves.
+
+## Plates and gyms
+
+`/app/dataroom/lab/plates`, `/app/dataroom/lab/gyms`
+
+Which plates go on each side of the bar, with the bar and plates of the chosen gym. The heaviest set of the last session with each barbell lift can be loaded with one tap.
+
+## For a connected assistant
+
+Cut Control, Goal Runway, the weak-point radar, the progression states and the weekly review are answers for an assistant that is connected through MCP. In the app, the same questions are answered by Body, Training and **What stands out**.
+
+When Advanced Mode is on and a workout is completed, RepTrack can queue an event for that assistant:
 
 - `workout_completed`;
 - `session_review_required`.
 
-The payload contains compact session evidence such as planned/completed sets, duration, changed sets and review flags.
-
-These events are exposed through MCP with incremental `after_id` polling for an external ChatGPT workflow.
-
-This is a queue/poll model, not an unsolicited outbound message from the browser.
+It holds compact evidence such as planned and completed sets, duration, changed sets and review flags, and is read with incremental `after_id` polling. The app sends nothing on its own.
 
 ---
 
@@ -740,7 +563,7 @@ Calorie and protein goals can be manually locked or returned to automatic calcul
 ## Advanced Mode
 
 - off by default;
-- enables Performance Lab and its advanced surfaces.
+- enables the Lab and its tools.
 
 ## Health & Data
 
@@ -903,9 +726,9 @@ Muscle-group set distribution describes logged resistance-training exposure. It 
 
 Recovery and cross-domain patterns are observational unless the evidence supports a stronger statement.
 
-## Goal ETA is conditional
+## A date for the goal is conditional
 
-Goal Runway only returns an ETA when observed movement is meaningful and points toward the goal.
+A date is given only when the weight moves toward the goal by a meaningful amount.
 
 ## Simulator is scenario modelling
 
@@ -1036,16 +859,16 @@ External ChatGPT is intentionally a major Advanced Mode interface: RepTrack prov
 /app/dataroom/activity
 /app/dataroom/records
 /app/dataroom/explore
-/app/dataroom/timeline
+/app/dataroom/history
 /app/dataroom/workout/:workoutId
 
-/app/lab
-/app/lab/session
-/app/lab/food
-/app/lab/plates
-/app/lab/simulator
-/app/lab/gyms
-/app/lab/recorder
+/app/dataroom/lab
+/app/dataroom/lab/session
+/app/dataroom/lab/food
+/app/dataroom/lab/plates
+/app/dataroom/lab/simulator
+/app/dataroom/lab/gyms
+/app/dataroom/lab/recorder
 
 /app/settings
 /app/settings/account
@@ -1057,7 +880,7 @@ External ChatGPT is intentionally a major Advanced Mode interface: RepTrack prov
 /app/settings/advanced/lifecycle
 ```
 
-Old Progress/Insights/Analytics/History URLs redirect to the relevant Dataroom route for compatibility.
+Old Progress, Insights, Analytics, History and Lab addresses redirect to the matching Dataroom page.
 
 ---
 
