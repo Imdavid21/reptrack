@@ -52,8 +52,10 @@ function LoadingStage() {
 }
 
 function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: Goals; model: BodyModel | null }) {
-  const { days, weight, bodyFat, goal, heightCm } = timeline;
+  const { days, weight, weighIns, bodyFat, goal, heightCm } = timeline;
   const last = days.length - 1;
+  /** Weight changes count from here. The days before it have no weight of their own. */
+  const firstWeighIn = weighIns[0]?.day ?? 0;
   const reduceMotion = useReducedMotion();
   const top = useRef<HTMLDivElement>(null);
   const { run, stop } = useAnimation();
@@ -95,9 +97,9 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
   }, [track, day, towardGoal]);
 
   // The outline is the starting body, and today's body once the figure moves on to the goal.
-  const againstToday = towardGoal > 0.5;
-  const ghost = useMemo(() => track && track.shapeAt(againstToday ? last : 0), [track, againstToday, last]);
-  const ghostOpacity = Math.min(1, Math.abs(shownKg - weight[againstToday ? last : 0]) / GHOST_KG) * (towardGoal ? Math.abs(1 - 2 * towardGoal) : 1);
+  const againstToday = towardGoal > 0.5, outlined = againstToday ? last : firstWeighIn;
+  const ghost = useMemo(() => track && track.shapeAt(outlined), [track, outlined]);
+  const ghostOpacity = Math.min(1, Math.abs(shownKg - weight[outlined]) / GHOST_KG) * (towardGoal ? Math.abs(1 - 2 * towardGoal) : 1);
 
   const ink = useMemo(() => inkAt(timeline, layer, date), [timeline, layer, date]);
   const ring = useMemo<RingDays>(() => ({ values: loggedPerDay(timeline), monthStarts: Uint8Array.from(days, key => (key.endsWith('-01') ? 1 : 0)) }), [timeline, days]);
@@ -166,7 +168,7 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
           <BodyStageOrNote
             model={model} heightCm={heightCm} shape={shape} ghost={ghost} ghostOpacity={ghostOpacity} ink={ink} ring={ring} day={day}
             selected={selected} onSelect={setSelected}
-            legend={ghostOpacity > 0.2 && <p className="metric-context pointer-events-none absolute bottom-3.5 left-0 flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-2 rounded-full border-[1.5px] border-foreground/80 bg-foreground/10" />{againstToday ? 'Today' : formatDay(days[0])}</p>}
+            legend={ghostOpacity > 0.2 && <p className="metric-context pointer-events-none absolute bottom-3.5 left-0 flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-2 rounded-full border-[1.5px] border-foreground/80 bg-foreground/10" />{againstToday ? 'Today' : formatDay(days[firstWeighIn])}</p>}
             label={`3D figure of your body, ${dateLabel}: ${formatFixed(shownKg, 1)} kg, about ${Math.round(shownFat)}% body fat.`}
           >
             <div className="absolute left-0 top-0 max-w-[8.5rem]">
@@ -232,11 +234,13 @@ function Reading({ value, label }: { value: string; label: string }) {
   );
 }
 
-function describeChange({ weight, days, goal }: BodyTimeline, kg: number, date: number, atGoal: boolean): string {
+function describeChange({ weight, days, goal, weighIns }: BodyTimeline, kg: number, date: number, atGoal: boolean): string {
   if (atGoal && goal) return `${formatFixed(Math.abs(weight[weight.length - 1] - goal.weightKg), 1)} kg to go`;
-  if (date === 0) return 'First day logged';
-  const change = kg - weight[0];
-  return `${Math.abs(change) < 0.05 ? 'Same' : `${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`} since ${formatDay(days[0])}`;
+  if (!weighIns.length) return 'No weigh-in yet';
+  const first = weighIns[0].day;
+  if (date <= first) return date === first ? 'First weigh-in' : `First weigh-in on ${formatDay(days[first])}`;
+  const change = kg - weight[first];
+  return `${Math.abs(change) < 0.05 ? 'Same' : `${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`} since ${formatDay(days[first])}`;
 }
 
 /** Thin to thick, the way the lines run on the figure. */
