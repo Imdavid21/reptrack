@@ -1,69 +1,153 @@
-import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { subDays } from 'date-fns';
-import { ChevronRight, CircleCheck, Gauge, History, TriangleAlert } from 'lucide-react';
-import { MainLayout } from '@/components/layout/MainLayout';
-import { useAdvancedMode } from '@/hooks/useAdvancedMode';
+import { ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { NothingLogged, PageSkeleton } from '@/components/dataroom/DataroomStates';
+import { Disclosure } from '@/components/dataroom/Disclosure';
+import { Figures } from '@/components/dataroom/Figures';
+import { OpenRow, Row, RowList } from '@/components/dataroom/Rows';
+import { Section } from '@/components/dataroom/Section';
+import { useAuth } from '@/hooks/useAuth';
 import { useCoachEvents } from '@/hooks/useCoachEvents';
-import { useDataroomData } from '@/hooks/useDataroomData';
-import { useNavigate } from 'react-router-dom';
+import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
+import { supabase } from '@/integrations/supabase/client';
+import { formatDay, formatNumber, plural } from '@/lib/dataroom/format';
+import { workoutPath } from '@/lib/dataroom/lifts';
+import { compareWorkouts, planTotals, type ComparedLift, type ComparedSet, type ComparedWorkout, type WorkoutRow } from '@/lib/dataroom/plannedSets';
+import { localDateKey } from '@/lib/dateKey';
+import { fetchAllRows } from '@/lib/supabasePaging';
+import { cn } from '@/lib/utils';
+import { describeSet } from '@/lib/workoutComparison';
+import { LabError, LabPage } from './GymProfiles';
 
-function number(value: unknown) {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-}
+const DAYS = 90;
 
 export default function FlightRecorder() {
-  const navigate = useNavigate();
-  const { settings } = useAdvancedMode();
-  const events = useCoachEvents(30);
-  const range = useMemo(() => ({ from: subDays(new Date(), 89), to: new Date() }), []);
-  const data = useDataroomData(range);
+  return <LabPage title="Planned against done" note="What each workout of the last 90 days had planned, and what you did."><PlannedAgainstDone /></LabPage>;
+}
 
-  const sessions = useMemo(() => data.workouts
-    .filter(workout => workout.completed_at && !(workout as typeof workout & { is_skipped?: boolean }).is_skipped)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 24)
-    .map(workout => {
-      const sets = data.sets.filter(set => set.workout_id === workout.id && set.completed);
-      const changed = sets.filter(set => {
-        const tw = number(set.target_weight), aw = number(set.actual_weight);
-        const tr = number(set.target_reps), ar = number(set.actual_reps);
-        return (tw > 0 && aw > 0 && Math.abs(tw - aw) > 0.001) || (tr > 0 && ar > 0 && tr !== ar);
-      }).length;
-      const pain = sets.filter(set => number(set.pain_score) > 0).length;
-      return {
-        id: workout.id,
-        date: workout.date,
-        name: workout.day_name,
-        duration: number(workout.workout_duration_minutes),
-        sets: sets.length,
-        changed,
-        pain,
-        completion: number((workout as typeof workout & { completion_percent?: number | null }).completion_percent),
-      };
-    }), [data.workouts, data.sets]);
+function usePlannedWorkouts() {
+  const { user } = useAuth();
+  const from = localDateKey(subDays(new Date(), DAYS - 1));
+  return useQuery({
+    queryKey: ['workouts', user?.id, 'planned', from],
+    enabled: !!user,
+    queryFn: () => fetchAllRows<WorkoutRow>((start, end) => supabase.from('workouts')
+      .select('id,date,day_name,is_skipped,workout_duration_minutes,completion_percent,energy_inputs,exercises(name,target_reps,actual_weight,actual_reps,completed,sort_order)')
+      .eq('user_id', user!.id).gte('date', from).order('date', { ascending: false }).order('started_at', { ascending: false }).order('id').range(start, end)),
+    select: compareWorkouts,
+  });
+}
 
-  if (!settings.enabled) return <MainLayout showBack backTo="/app/dataroom/lab" hideNav><div className="mx-auto max-w-[680px] py-16 text-center"><h1 className="type-page-title">Performance Lab is off</h1></div></MainLayout>;
+function PlannedAgainstDone() {
+  const { data: workouts, error } = usePlannedWorkouts();
+  const [open, setOpen] = useKeptState<string | null>('open workout', null);
+  useKeptPlace(!!workouts);
+  if (error) return <LabError />;
+  if (!workouts) return <PageSkeleton />;
+  if (!workouts.length) return <NothingLogged>Finish a workout on Train and it appears here next to its plan.</NothingLogged>;
+  return (
+    <>
+      <Totals workouts={workouts} />
+      <Section title="Workouts" note={describeLength(workouts)}>
+        <RowList name="workouts" items={workouts} keyOf={workout => workout.id}>
+          {workout => {
+            const { id, date, name, minutes } = workout;
+            return (
+              <OpenRow title={name} detail={[formatDay(date), minutes && plural(minutes, 'min', 'min')].filter(Boolean).join(' | ')} {...setsDone(workout)} open={open === id} onToggle={() => setOpen(open === id ? null : id)}>
+                <Comparison workout={workout} />
+              </OpenRow>
+            );
+          }}
+        </RowList>
+      </Section>
+      <AssistantNotes />
+    </>
+  );
+}
 
-  return <MainLayout showBack backTo="/app/dataroom/lab" hideNav wide>
-    <div className="mx-auto max-w-[900px] pb-12">
-      <header className="mb-5"><h1 className="type-page-title">Flight Recorder</h1></header>
+const percent = (part: number, whole: number) => `${Math.round(part / whole * 100)}%`;
 
-      {!!events.events.length && <section className="rounded-[20px] border border-border bg-card overflow-hidden mb-5">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3"><span className="text-sm font-semibold">Coach events</span><button onClick={() => navigate('/app/settings/mcp')} className="type-action">MCP</button></div>
-        <div className="divide-y divide-border">{events.events.slice(0, 8).map(event => {
-          const payload = event.payload || {};
-          const review = Boolean(payload.review);
-          return <div key={event.id} className="px-4 py-3 flex items-start gap-3"><div className="mt-0.5">{review ? <TriangleAlert className="h-4 w-4"/> : <CircleCheck className="h-4 w-4"/>}</div><div className="min-w-0 flex-1"><div className="text-sm font-semibold">{event.event_type.replace(/_/g,' ')}</div><div className="type-caption mt-0.5">{event.event_date}{number(payload.completed_sets) ? ` · ${number(payload.completed_sets)} sets` : ''}{number(payload.duration_minutes) ? ` · ${number(payload.duration_minutes)} min` : ''}</div></div>{!event.consumed_at && <span className="rounded-lg bg-muted px-2 py-1 type-meta">new</span>}</div>;
-        })}</div>
-      </section>}
+function Totals({ workouts }: { workouts: ComparedWorkout[] }) {
+  const totals = planTotals(workouts);
+  const unplanned = workouts.length - totals.workouts;
+  const figures = [
+    totals.workouts > 0 && { label: 'workouts done in full', value: `${totals.inFull} of ${totals.workouts}`, detail: unplanned > 0 && `${unplanned} more without a stored plan` },
+    totals.planned > 0 && { label: 'of the planned sets', value: percent(totals.done, totals.planned), detail: `${formatNumber(totals.done)} of ${formatNumber(totals.planned)}` },
+    totals.ranged > 0 && { label: 'of sets in the planned reps', value: percent(totals.inRange, totals.ranged), detail: `${totals.over}\u00a0above, ${totals.under}\u00a0below` },
+  ].filter(Boolean);
+  return figures.length > 0 && <Figures items={figures} />;
+}
 
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3"><span className="text-sm font-semibold">Sessions</span><span className="type-caption">90D</span></div>
-        <div className="divide-y divide-border">{sessions.map(session => <button key={session.id} onClick={() => navigate(`/app/dataroom/workout/${session.id}`)} className="w-full px-4 py-3 text-left grid grid-cols-[minmax(0,1fr)_auto] gap-4 hover:bg-muted/30"><div className="min-w-0"><div className="text-sm font-semibold truncate">{session.name}</div><div className="type-caption mt-1">{session.date} · {session.sets} sets{session.duration ? ` · ${session.duration} min` : ''}</div><div className="mt-2 flex flex-wrap gap-2">{session.changed > 0 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.changed} changed</span>}{session.pain > 0 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.pain} pain flags</span>}{session.completion > 0 && session.completion < 100 && <span className="rounded-lg bg-muted px-2 py-1 type-meta">{session.completion}%</span>}</div></div><ChevronRight className="h-4 w-4 text-muted-foreground mt-1"/></button>)}{!sessions.length && <div className="p-5 type-caption">No completed sessions.</div>}</div>
-      </section>
+/** Up to this many planned sets a workout counts as short. */
+const SHORT = 20;
+const ENOUGH_WORKOUTS = 5;
 
-      <div className="mt-5 grid grid-cols-2 gap-2"><button onClick={() => navigate('/app/dataroom/lab')} className="min-h-12 rounded-xl border border-border text-sm font-semibold flex items-center justify-center gap-2"><Gauge className="h-4 w-4"/>Lab</button><button onClick={() => navigate('/app/dataroom/history')} className="min-h-12 rounded-xl border border-border text-sm font-semibold flex items-center justify-center gap-2"><History className="h-4 w-4"/>History</button></div>
+/** How often short and long plans are done in full, once there are enough of both to compare. */
+function describeLength(workouts: ComparedWorkout[]): string | undefined {
+  const short = planTotals(workouts.filter(({ planned }) => planned !== null && planned <= SHORT));
+  const long = planTotals(workouts.filter(({ planned }) => planned !== null && planned > SHORT));
+  if (short.workouts < ENOUGH_WORKOUTS || long.workouts < ENOUGH_WORKOUTS) return undefined;
+  return `Plans of up to ${SHORT} sets were done in full ${short.inFull} of ${short.workouts} times, longer ones ${long.inFull} of ${long.workouts}.`;
+}
+
+function setsDone({ sets, planned, share }: ComparedWorkout) {
+  if (planned !== null) return { value: `${sets} of ${plural(planned, 'set')}` };
+  return { value: plural(sets, 'set'), valueDetail: share === null ? undefined : share >= 1 ? 'the whole plan' : `${Math.round(share * 100)}% of the plan` };
+}
+
+function Comparison({ workout: { id, lifts, sets, planned } }: { workout: ComparedWorkout }) {
+  const missing = planned === null ? 0 : planned - sets;
+  return (
+    <div className="px-4 pb-1 pt-3">
+      <ul className="space-y-3">{lifts.map(lift => <li key={lift.exercise}><Lift lift={lift} /></li>)}</ul>
+      {missing > 0 && <p className="mt-3 text-sm font-semibold">{plural(missing, 'planned set')} {missing === 1 ? 'was' : 'were'} not done.</p>}
+      <Link to={workoutPath(id)} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground">Open the workout<ChevronRight className="h-4 w-4" aria-hidden /></Link>
     </div>
-  </MainLayout>;
+  );
+}
+
+function describeDifference({ off, added }: ComparedSet): string {
+  if (added) return ' (added)';
+  return off ? ` (${Math.abs(off)} ${off > 0 ? 'above' : 'below'})` : '';
+}
+
+function Lift({ lift: { exercise, kind, planned, sets } }: { lift: ComparedLift }) {
+  const unit = kind === 'timed' ? 's' : 'reps';
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 text-sm font-semibold">{exercise}</p>
+        {planned && <p className="type-caption shrink-0 tabular-nums">planned {planned.from}–{planned.to} {unit}</p>}
+      </div>
+      <p className="type-supporting mt-0.5 tabular-nums">
+        {sets.map((set, i) => (
+          <span key={i}>
+            {i > 0 && ' | '}
+            <span className={cn('whitespace-nowrap', set.off && 'font-semibold text-foreground')}>{describeSet(kind, set)}{describeDifference(set)}</span>
+          </span>
+        ))}
+      </p>
+    </>
+  );
+}
+
+function AssistantNotes() {
+  const { events } = useCoachEvents(8);
+  if (!events.length) return null;
+  return (
+    <Disclosure title="Notes for your assistant">
+      <div className="box-border">
+        <p className="type-supporting px-4 pb-3 text-pretty">After a workout the app leaves a note for a connected assistant. It holds what was logged at that moment, so later corrections are missing.</p>
+        <ul className="divide-y divide-border border-y border-border">
+          {events.map(({ id, event_date, payload }) => {
+            const { session, completed_sets, planned_sets, duration_minutes, review } = (payload ?? {}) as { session?: string; completed_sets?: number; planned_sets?: number; duration_minutes?: number; review?: boolean };
+            const facts = [formatDay(event_date), completed_sets && planned_sets && `${completed_sets} of ${plural(planned_sets, 'set')}`, duration_minutes && `${duration_minutes} min`];
+            return <li key={id}><Row title={session ?? 'Workout'} detail={facts.filter(Boolean).join(' | ')} value={review ? 'Asks for a review' : undefined} /></li>;
+          })}
+        </ul>
+        <Row to="/app/settings/mcp" title="Assistant settings" />
+      </div>
+    </Disclosure>
+  );
 }

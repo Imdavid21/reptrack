@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalRunway, mealSuggestions, plateLoad, progressionAutopilot, sessionQuality, simulateCut, warmupAutopilot } from './engine';
+import { goalRunway, mealSuggestions, plateLoad, progressionAutopilot, sessionQuality, simulateCut, decidingSet, warmupAutopilot } from './engine';
 
 describe('advanced engine', () => {
   it('calculates plates for any historical or live load', () => {
@@ -14,13 +14,41 @@ describe('advanced engine', () => {
     expect(ramp.every(item => item.weight < 100)).toBe(true);
   });
 
-  it('detects exercise progression from session-to-session evidence', () => {
-    const result = progressionAutopilot([
-      { exercise: 'Bench Press', date: '2026-08-01', weight: 60, reps: 6 },
-      { exercise: 'Bench Press', date: '2026-08-08', weight: 60, reps: 8 },
-    ]);
-    expect(result[0].state).toBe('progressing');
-    expect(result[0].nextWeight).toBe(62.5);
+  describe('progression', () => {
+    /** One session a week, one set each. */
+    const read = (exercise: string, sets: [weight: number, reps: number][]) => progressionAutopilot(sets.map(([weight, reps], week) => ({ exercise, date: `2030-01-${String(1 + week * 7).padStart(2, '0')}`, weight, reps })))[0];
+
+    it('compares the last sessions with the ones before them', () => {
+      expect(read('Test Press', [[100, 8], [100, 10], [110, 8], [110, 10]])).toMatchObject({ state: 'progressing', changePct: 10, sessions: 4, latestWeight: 110, latestReps: 10 });
+      expect(read('Test Press', [[110, 10], [110, 8], [100, 8], [100, 8]]).state).toBe('regressed');
+    });
+
+    it('does not call one tired day a step back', () => {
+      expect(read('Test Press', [[100, 8], [100, 9], [100, 9], [100, 6]]).state).toBe('stable');
+    });
+
+    it('says nothing after three sessions', () => {
+      expect(read('Test Press', [[100, 8], [110, 8], [120, 8]])).toMatchObject({ state: 'learning', changePct: null });
+    });
+
+    it('takes the next weight from the rule of the app and the rep range of the rotation', () => {
+      expect(read('Overhead Press', [[36, 8]]).nextWeight).toBe(38.5);
+      expect(read('Dumbbell Bench Press', [[24, 9]]).nextWeight).toBe(24);
+      expect(read('Romanian Deadlift', [[84, 10]]).nextWeight).toBe(89);
+    });
+
+    it('lists the lifts trained most first', () => {
+      const day = (exercise: string, date: string) => ({ exercise, date, weight: 50, reps: 8 });
+      const order = progressionAutopilot([day('Test Row', '2030-01-01'), day('Test Press', '2030-01-01'), day('Test Press', '2030-01-08')]).map(item => item.exercise);
+      expect(order).toEqual(['Test Press', 'Test Row']);
+    });
+  });
+
+  it('bases the next weight on the heaviest set within the rep range', () => {
+    const warmUp = { weight: 44, reps: 15 }, working = { weight: 64, reps: 9 }, tooHeavy = { weight: 74, reps: 4 };
+    expect(decidingSet([warmUp, working, { weight: 64, reps: 8 }, tooHeavy], 8)).toBe(working);
+    expect(decidingSet([tooHeavy, { weight: 69, reps: 6 }], 8)).toEqual({ weight: 69, reps: 6 });
+    expect(decidingSet([], 8)).toBeUndefined();
   });
 
   it('does not invent an ETA without enough directional evidence', () => {

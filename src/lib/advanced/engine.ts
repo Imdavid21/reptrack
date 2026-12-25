@@ -1,4 +1,7 @@
+import { PPL_PROGRAM, PPL_SEQUENCE } from '@/lib/adaptivePpl';
 import { getBodyPart } from '@/lib/exerciseClassification';
+import { resolveCanonicalName } from '@/lib/exerciseMatching';
+import { parseRepRange, suggestProgression } from '@/lib/progression';
 
 export interface AdvancedSet {
   exercise: string;
@@ -21,6 +24,20 @@ export function estimated1RM(weight: number, reps: number) {
   return weight * (1 + Math.min(reps, 15) / 30);
 }
 
+/** The set the next weight is based on: the heaviest that reached the bottom of the rep range, or else the one closest to it. */
+export function decidingSet<T extends { weight: number; reps: number }>(sets: T[], fewestReps: number): T | undefined {
+  const reached = sets.filter(set => set.reps >= fewestReps);
+  if (reached.length) return reached.reduce((top, set) => (set.weight > top.weight || (set.weight === top.weight && set.reps > top.reps) ? set : top));
+  return sets.length ? sets.reduce((top, set) => (set.reps > top.reps || (set.reps === top.reps && set.weight > top.weight) ? set : top)) : undefined;
+}
+
+/** Sets and reps of every exercise in the rotation, such as "3x8-12". */
+const PRESCRIBED = new Map(PPL_SEQUENCE.flatMap(key => PPL_PROGRAM[key].exercises.map(({ name, sets, reps }) => [resolveCanonicalName(name), `${sets}x${reps}`])));
+
+/**
+ * How each lift is moving: the best of its last three sessions against the best of the three before, so one tired day does
+ * not decide it. Four or five sessions compare two with two, and fewer say nothing yet. The lifts trained most come first.
+ */
 export function progressionAutopilot(sets: AdvancedSet[]) {
   const grouped = new Map<string, AdvancedSet[]>();
   sets.filter(set => set.weight > 0 && set.reps > 0 && set.date).forEach(set => {
@@ -31,17 +48,19 @@ export function progressionAutopilot(sets: AdvancedSet[]) {
 
   return [...grouped.entries()].map(([exercise, rows]) => {
     const dates = [...new Set(rows.map(row => row.date))].sort();
-    const latestDate = dates.at(-1)!;
-    const priorDate = dates.at(-2);
-    const latest = rows.filter(row => row.date === latestDate).sort((a, b) => estimated1RM(b.weight, b.reps) - estimated1RM(a.weight, a.reps))[0];
-    const prior = priorDate ? rows.filter(row => row.date === priorDate).sort((a, b) => estimated1RM(b.weight, b.reps) - estimated1RM(a.weight, a.reps))[0] : null;
-    const latestE1rm = estimated1RM(latest.weight, latest.reps);
-    const priorE1rm = prior ? estimated1RM(prior.weight, prior.reps) : null;
-    const changePct = priorE1rm ? ((latestE1rm - priorE1rm) / priorE1rm) * 100 : null;
-    const state = priorE1rm == null ? 'learning' : changePct! >= 1.5 ? 'progressing' : changePct! <= -3 ? 'regressed' : 'stable';
-    const nextWeight = state === 'progressing' && latest.reps >= 8 ? round(latest.weight + (latest.weight >= 40 ? 2.5 : 1), 2) : latest.weight;
-    return { exercise, bodyPart: getBodyPart(exercise), latestDate, latestWeight: latest.weight, latestReps: latest.reps, changePct: changePct == null ? null : round(changePct, 1), state, nextWeight };
-  }).sort((a, b) => (a.state === 'regressed' ? -1 : 0) - (b.state === 'regressed' ? -1 : 0) || a.exercise.localeCompare(b.exercise));
+    const best = dates.map(date => rows.filter(row => row.date === date).reduce((top, row) => (estimated1RM(row.weight, row.reps) > estimated1RM(top.weight, top.reps) ? row : top)));
+    const strengths = best.map(row => estimated1RM(row.weight, row.reps));
+    const n = Math.min(3, Math.floor(strengths.length / 2));
+    const changePct = strengths.length < 4 ? null : (Math.max(...strengths.slice(-n)) / Math.max(...strengths.slice(-2 * n, -n)) - 1) * 100;
+    const state = changePct == null ? 'learning' : changePct >= 1.5 ? 'progressing' : changePct <= -3 ? 'regressed' : 'stable';
+    const latest = best[best.length - 1];
+    const target = PRESCRIBED.get(resolveCanonicalName(exercise));
+    const top = decidingSet(rows.filter(row => row.date === latest.date), parseRepRange(target).low) ?? latest;
+    return {
+      exercise, bodyPart: getBodyPart(exercise), sessions: dates.length, latestDate: latest.date, latestWeight: latest.weight, latestReps: latest.reps,
+      changePct: changePct == null ? null : round(changePct, 1), state, nextWeight: Number.parseFloat(suggestProgression(exercise, target, top).weight),
+    };
+  }).sort((a, b) => b.sessions - a.sessions || a.exercise.localeCompare(b.exercise));
 }
 
 export function weakPointRadar(sets: AdvancedSet[], specialization: string[] = []) {

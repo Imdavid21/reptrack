@@ -1,58 +1,100 @@
-import { useMemo, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
-import { MainLayout } from '@/components/layout/MainLayout';
-import { useAdvancedMode } from '@/hooks/useAdvancedMode';
+import { useState } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { NothingLogged, PageSkeleton } from '@/components/dataroom/DataroomStates';
+import { Section } from '@/components/dataroom/Section';
+import { Segmented } from '@/components/dataroom/Segmented';
+import { Button } from '@/components/ui/button';
 import { useMealAutopilot } from '@/hooks/useMealAutopilot';
 import { useMeals } from '@/hooks/useMeals';
+import { formatNumber, plural } from '@/lib/dataroom/format';
+import { mealSlotForHour } from '@/lib/suggestions';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
+import { LabError, LabPage } from './GymProfiles';
 
-const TYPES = ['breakfast','lunch','dinner','snack'] as const;
-type MealType = typeof TYPES[number];
-
-function currentMealType(): MealType {
-  const hour = new Date().getHours();
-  if (hour < 11) return 'breakfast';
-  if (hour < 15) return 'lunch';
-  if (hour < 20) return 'dinner';
-  return 'snack';
-}
+const SLOTS = [
+  { value: 'breakfast', label: 'Breakfast', as: 'for breakfast' },
+  { value: 'lunch', label: 'Lunch', as: 'for lunch' },
+  { value: 'dinner', label: 'Dinner', as: 'for dinner' },
+  { value: 'snack', label: 'Snack', as: 'as a snack' },
+] as const;
+type Slot = (typeof SLOTS)[number]['value'];
 
 export default function FoodAutopilot() {
-  const { settings } = useAdvancedMode();
-  const [type, setType] = useState<MealType>(currentMealType());
-  const history = useMealAutopilot(type);
-  const { addMeal, isAdding, meals } = useMeals();
-  const [logged, setLogged] = useState<string | null>(null);
-  const todayCalories = useMemo(() => meals.reduce((sum, meal) => sum + Number(meal.calories || 0), 0), [meals]);
+  return <LabPage title="Usual meals" note="Log something you have eaten before with one tap. The numbers are averages of your own entries."><UsualMeals /></LabPage>;
+}
 
-  if (!settings.enabled) return <MainLayout showBack backTo="/app/dataroom/lab" hideNav><div className="mx-auto max-w-[680px] py-16 text-center"><h1 className="type-page-title">Performance Lab is off</h1></div></MainLayout>;
+interface UsualMeal { label: string; count: number; calories: number; protein: number; carbs: number; fat: number }
 
-  const logOption = async (option: { label: string; calories: number; protein: number; carbs: number; fat: number }) => {
+function UsualMeals() {
+  const [type, setType] = useState<Slot>(() => mealSlotForHour(new Date().getHours()));
+  const { data, error } = useMealAutopilot(type);
+  const { addMeal, meals } = useMeals();
+  const [progress, setProgress] = useState<Record<string, 'saving' | 'logged'>>({});
+  const mark = (key: string, step?: 'saving' | 'logged') => setProgress(({ [key]: _, ...others }) => (step ? { ...others, [key]: step } : others));
+  const keyOf = (meal: UsualMeal) => `${type} ${meal.label}`;
+
+  const log = async (option: UsualMeal) => {
+    const key = keyOf(option);
+    // A double tap logs a meal once.
+    if (progress[key]) return;
+    mark(key, 'saving');
     try {
       await addMeal({ meal_type: type, food_name: option.label, calories: option.calories, protein: option.protein, carbs: option.carbs, fat: option.fat, is_confirmed: true, nutrition_source: 'saved_meal', source_metadata: { advanced_autopilot: true, derived_from_history: true } });
-      setLogged(option.label);
-      window.setTimeout(() => setLogged(null), 1800);
-    } catch { toast.error('Meal was not logged.'); }
+      mark(key, 'logged');
+      window.setTimeout(() => mark(key), 2500);
+    } catch {
+      mark(key);
+      toast.error('The meal was not logged. Check your connection and try again.');
+    }
   };
 
-  return <MainLayout showBack backTo="/app/dataroom/lab" hideNav>
-    <div className="mx-auto max-w-[720px] pb-12">
-      <header className="mb-5 flex items-end justify-between gap-4"><h1 className="type-page-title">Food Autopilot</h1><div className="text-right"><div className="text-lg font-semibold tabular-nums">{Math.round(todayCalories)}</div><div className="type-caption">today</div></div></header>
+  const { as } = SLOTS.find(slot => slot.value === type)!;
+  const repeated = [...(data?.bundles.filter(meal => meal.items.length > 1 && meal.count > 1) ?? []), ...(data?.foods.filter(food => food.count > 1) ?? [])];
+  const once = data?.foods.filter(food => food.count === 1) ?? [];
+  const eaten = meals.reduce((sum, meal) => sum + Number(meal.calories || 0), 0);
+  const list = (options: UsualMeal[]) => (
+    <ul className="surface-card divide-y divide-border">
+      {options.map(option => <li key={option.label}><MealRow meal={option} step={progress[keyOf(option)]} onLog={() => log(option)} /></li>)}
+    </ul>
+  );
+  return (
+    <>
+      <div className="space-y-3">
+        <Segmented label="Meal" options={SLOTS} value={type} onChange={setType} />
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="type-supporting">{[Object.values(progress).includes('logged') && 'Logged.', eaten > 0 && `${formatNumber(eaten)} kcal today`].filter(Boolean).join(' ')}</p>
+          {eaten > 0 && <Link to="/app" className="-my-2.5 inline-flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground">Edit on Today<ChevronRight className="h-4 w-4" aria-hidden /></Link>}
+        </div>
+      </div>
+      {error ? <LabError /> : !data ? <PageSkeleton /> : (
+        <>
+          {repeated.length > 0 && <Section title="Logged more than once" note={`What you had ${as} in the last 120 days, the most frequent first.`}>{list(repeated)}</Section>}
+          {once.length > 0 && <Section title="Logged once" note="The latest first.">{list(once)}</Section>}
+          {!data.foods.length && <NothingLogged>{`What you log ${as} appears here for the next time.`}</NothingLogged>}
+        </>
+      )}
+    </>
+  );
+}
 
-      <div className="flex gap-2 overflow-x-auto pb-1 mb-5">{TYPES.map(item => <button key={item} onClick={() => setType(item)} className={cn('min-h-10 rounded-xl px-3 text-xs font-semibold capitalize shrink-0', item === type ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground')}>{item}</button>)}</div>
+interface MealRowProps {
+  meal: UsualMeal;
+  /** Left out until the meal is chosen. */
+  step?: 'saving' | 'logged';
+  onLog: () => void;
+}
 
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden mb-5">
-        <div className="px-4 py-3 border-b border-border text-sm font-semibold">Usual meals</div>
-        <div className="divide-y divide-border">{(history.data?.bundles || []).map(option => <button disabled={isAdding} key={`${option.mealType}-${option.label}`} onClick={() => logOption(option)} className="w-full p-4 text-left hover:bg-muted/30 disabled:opacity-50"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><div className="text-sm font-semibold line-clamp-2">{option.label}</div><div className="type-caption mt-1">{option.count}× logged</div></div><div className="text-right shrink-0"><div className="text-sm font-semibold tabular-nums">{option.calories} kcal</div><div className="type-caption tabular-nums">{option.protein}g P</div></div></div>{logged === option.label && <div className="mt-2 flex items-center gap-1 text-xs font-semibold"><Check className="h-3.5 w-3.5"/>Logged</div>}</button>)}{history.isLoading && <div className="p-4 type-caption">Loading…</div>}{!history.isLoading && !(history.data?.bundles || []).length && <div className="p-4 type-caption">No repeat meals yet.</div>}</div>
-      </section>
-
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden">
-        <div className="px-4 py-3 border-b border-border text-sm font-semibold">Frequent foods</div>
-        <div className="grid sm:grid-cols-2 gap-px bg-border">{(history.data?.foods || []).map(option => <button disabled={isAdding} key={option.label} onClick={() => logOption(option)} className="bg-card p-4 text-left hover:bg-muted/30 disabled:opacity-50"><div className="flex items-center justify-between gap-3"><div className="text-sm font-semibold truncate">{option.label}</div><Plus className="h-4 w-4 shrink-0"/></div><div className="type-caption mt-1 tabular-nums">{option.calories} kcal · {option.protein}g P · {option.count}×</div></button>)}</div>
-      </section>
-
-      <p className="type-caption mt-3">Averages from your own logs. Edit after logging if today differs.</p>
+function MealRow({ meal: { label, count, calories, protein }, step, onLog }: MealRowProps) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-pretty break-words text-sm font-semibold">{label}</p>
+        <p className="type-caption mt-0.5 tabular-nums">{formatNumber(calories)} kcal | {formatNumber(protein)} g protein{count > 1 && ` | ${plural(count, 'time')}`}</p>
+      </div>
+      <Button variant={step === 'logged' ? 'secondary' : 'outline'} className="w-24 shrink-0" aria-label={`Log ${label}`} onClick={onLog}>
+        {step === 'logged' ? <><Check aria-hidden />Logged</> : step === 'saving' ? 'Saving' : 'Log'}
+      </Button>
     </div>
-  </MainLayout>;
+  );
 }

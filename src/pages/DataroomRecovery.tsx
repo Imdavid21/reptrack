@@ -1,38 +1,125 @@
-import { DataroomPageShell } from '@/components/dataroom/DataroomPageShell';
-import { RecoveryTimeline } from '@/components/dataroom/DataroomCharts';
-import { ConfidenceMark } from '@/components/dataroom/DataRoomVisuals';
-import { useDataroomRange } from '@/contexts/DataroomRangeContext';
-import { useDataroomData } from '@/hooks/useDataroomData';
+import { useMemo } from 'react';
+import { BarList } from '@/components/dataroom/Bars';
+import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomPage';
+import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplorer';
+import { Row } from '@/components/dataroom/Rows';
+import { Columns, Section } from '@/components/dataroom/Section';
+import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { describeDifference } from '@/lib/dataroom/activity';
+import { formatDay, formatFixed, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
+import { daysWith, domainPerDay, formatSpan, spanDays, sumIn } from '@/lib/dataroom/ranges';
+import { activeMinutes, dayKinds, describeActiveGrowth, describeRestChange, lastRestDay, loggedNights, longestRun, nightsByLength, recentLoad, restPerWeek } from '@/lib/dataroom/recovery';
 
-function RecoveryContent() {
-  const { dateRange } = useDataroomRange();
-  const data = useDataroomData(dateRange);
-  const recovery = data.analysis?.recovery;
-  const latestReadiness = data.readiness.at(-1);
-  const jointRows = data.postWorkout.filter(row => Number(row.joint_discomfort || 0) > 0);
-  const painSets = data.sets.filter(set => Number(set.pain_score || 0) > 0);
+/** With fewer nights their lengths say nothing about a usual night. */
+const ENOUGH_NIGHTS = 7;
 
-  return <div className="space-y-8">
-    <section className="border-y border-border py-5"><div className="flex items-start justify-between gap-4"><div><h2 className="type-section-title capitalize">{recovery?.state === 'insufficient' || !recovery ? 'Not enough evidence' : recovery.state}</h2><p className="type-supporting mt-2 max-w-2xl">{recovery?.reason || 'Log sleep and training to build a recovery read.'}</p></div>{recovery && <ConfidenceMark value={recovery.confidence} compact />}</div></section>
+const hours = (minutes: number) => formatFixed(minutes / 60, 1);
 
-    <section className="grid grid-cols-2 md:grid-cols-4 gap-5 border-y border-border py-5">
-      <div><div className="type-caption">Sleep</div><div className="mt-1 text-xl font-semibold tabular-nums">{recovery?.averageSleep == null ? 'Not enough data' : `${recovery.averageSleep} h`}</div><div className="type-caption mt-0.5">{recovery ? `${recovery.sleepNights}/${recovery.windowDays} nights` : undefined}</div></div>
-      <div><div className="type-caption">Training days</div><div className="mt-1 text-xl font-semibold tabular-nums">{recovery?.recentTrainingDays ?? 0}</div></div>
-      <div><div className="type-caption">Consecutive days</div><div className="mt-1 text-xl font-semibold tabular-nums">{recovery?.consecutiveTrainingDays ?? 0}</div></div>
-      <div><div className="type-caption">Readiness logs</div><div className="mt-1 text-xl font-semibold tabular-nums">{data.readiness.length}</div></div>
-    </section>
+function RecoverySections({ timeline, goals, span, bars, byWeek, before, period }: DataroomView) {
+  const { days, domains, workoutCounts, trainingMinutes } = timeline;
+  const nights = useMemo(() => loggedNights(timeline, span), [timeline, span]);
+  const rest = restPerWeek(timeline, span);
 
-    <section><div className="mb-3"><h2 className="type-section-title">Sleep & Readiness</h2></div><RecoveryTimeline metrics={data.metrics} readiness={data.readiness} workouts={data.workouts} /></section>
+  const metrics = useMemo<Metric[]>(() => {
+    const goal = goals.sleepHours;
+    const sleep = nights.length ? nights.reduce((total, night) => total + night, 0) / nights.length : null;
+    const active = activeMinutes(timeline, span), activeTotal = active.lifting + active.other;
+    return [
+      {
+        label: 'Sleep a night', chart: `Hours of sleep a night, by ${byWeek ? 'week' : 'day'}`, unit: 'h', format: value => formatFixed(value, 1),
+        value: sleep, goal, context: goal ? `goal ${formatNumber(goal, 1)} h` : undefined,
+        marks: bars.map(bar => {
+          const logged = daysWith(domains.sleep.counts, bar);
+          return { ...bar, value: domainPerDay(timeline, 'sleep', bar), note: logged ? (byWeek ? `${plural(logged, 'night')} logged` : 'the night before') : undefined };
+        }),
+        summary: sleep === null ? 'Log sleep on Today and it appears here.' : `${nights.length} of ${spanDays(span)} nights logged${goal ? `, ${describeGap(sleep, goal)}` : ''}`,
+      },
+      {
+        label: 'Rest days a week', chart: byWeek ? 'Rest days from lifting, by week' : 'Rest days from lifting in the 7 days up to each date', format: value => formatNumber(value, 1),
+        value: rest, context: 'from lifting',
+        marks: bars.map(bar => {
+          const kinds = dayKinds(timeline, { from: Math.max(0, bar.to - 6), to: bar.to });
+          return { ...bar, value: rest !== null && kinds ? kinds.active + kinds.rest : null, note: kinds?.active ? `${kinds.active} with other activity` : undefined };
+        }),
+        summary: rest === null ? 'Counted once lifting has been logged for a week.' : !byWeek ? 'Each bar counts the 7 days up to that date' : describeRestChange(timeline, span, before, period) ?? 'Days without a workout',
+      },
+      {
+        label: 'Active time a week', chart: `Hours of lifting and other activity, by ${byWeek ? 'week' : 'day'}`, unit: 'h', format: value => formatFixed(value, 1),
+        value: activeTotal ? activeTotal / 60 : null, context: active.lifting && active.other ? `${hours(active.lifting)} h lifting` : undefined,
+        marks: bars.map(bar => {
+          const lifting = sumIn(trainingMinutes, bar), other = sumIn(domains.activity.amounts, bar), untimed = !lifting && sumIn(workoutCounts, bar);
+          const note = untimed ? plural(untimed, 'untimed workout') : lifting && other ? `${hours(lifting)} h lifting` : lifting ? 'all lifting' : other ? 'no lifting' : undefined;
+          return { ...bar, value: lifting + other ? (lifting + other) / 60 : null, note };
+        }),
+        summary: describeActiveGrowth(timeline, span, before, period) ?? 'Lifting, walks, rides and other activity',
+      },
+    ];
+  }, [timeline, goals, nights, rest, span, bars, byWeek, before, period, domains, workoutCounts, trainingMinutes]);
 
-    <section><div className="mb-3"><h2 className="type-section-title">Latest Readiness</h2></div>{latestReadiness ? <div className="divide-y divide-border border-y border-border">
-      {[['Date', latestReadiness.checkin_date], ['Fatigue', latestReadiness.fatigue], ['Soreness', latestReadiness.soreness], ['Motivation', latestReadiness.motivation], ['Joint discomfort', latestReadiness.joint_discomfort], ['Resting HR', latestReadiness.resting_hr == null ? null : `${latestReadiness.resting_hr} bpm`]].map(([label, value]) => <div key={String(label)} className="py-3 flex items-center justify-between gap-3 text-sm"><span>{label}</span><span className="font-semibold tabular-nums">{value == null ? 'Not recorded' : String(value)}</span></div>)}
-      {latestReadiness.sharp_pain && <div className="py-3"><div className="text-sm font-semibold">Sharp pain reported</div><p className="type-caption mt-1">Context only, not a diagnosis.</p></div>}
-    </div> : <div className="border-y border-border py-5 type-caption">No readiness logs in this range.</div>}</section>
+  return (
+    <>
+      <MetricExplorer days={days} span={span} metrics={metrics} />
+      <Columns>
+        {nights.length >= ENOUGH_NIGHTS && <NightLengths nights={nights} goal={goals.sleepHours} possible={spanDays(span)} />}
+        {rest !== null && <Rest timeline={timeline} span={span} />}
+        <LastWeek timeline={timeline} />
+      </Columns>
+    </>
+  );
+}
 
-    <section><div className="mb-3"><h2 className="type-section-title">Pain & Discomfort</h2></div><div className="divide-y divide-border border-y border-border"><div className="py-3 flex justify-between gap-3 text-sm"><span>Pain-recorded sets</span><span className="font-semibold tabular-nums">{painSets.length}</span></div><div className="py-3 flex justify-between gap-3 text-sm"><span>Joint-discomfort check-ins</span><span className="font-semibold tabular-nums">{jointRows.length}</span></div></div></section>
-  </div>;
+/** "48 min under the goal" */
+function describeGap(sleep: number, goal: number): string {
+  const minutes = Math.round((sleep - goal) * 60);
+  return Math.abs(minutes) < 5 ? 'right at the goal' : `${formatMinutes(Math.abs(minutes))} ${minutes < 0 ? 'under' : 'over'} the goal`;
+}
+
+function NightLengths({ nights, goal, possible }: { nights: number[]; goal: number | null; possible: number }) {
+  const reached = goal && nights.filter(night => night >= goal).length;
+  return (
+    <Section title="How long you slept" link={{ to: '/app/dataroom/history?show=sleep', label: 'Edit in History' }} note={reached === null ? undefined : `${reached} of ${nights.length} nights reached ${formatNumber(goal, 1)} h.`}>
+      <div className="surface-card px-4 py-3">
+        <BarList label="Nights by length" bars={nightsByLength(nights).map(({ label, nights: count }) => ({ label, value: count, text: String(count) }))} />
+      </div>
+      {nights.length < possible / 2 && <p className="type-caption mt-3 text-pretty">Most nights are not logged, so this may not be your usual sleep. Add them on Today, or later in History.</p>}
+    </Section>
+  );
+}
+
+function Rest({ timeline, span }: Pick<DataroomView, 'timeline' | 'span'>) {
+  const { days, workoutCounts } = timeline;
+  const today = days.length - 1;
+  const kinds = dayKinds(timeline, span), run = longestRun(workoutCounts, span), last = lastRestDay(timeline);
+  // Without a workout or an activity there is nothing to tell apart.
+  if (!kinds || !(kinds.lifting + kinds.active)) return null;
+  return (
+    <Section title="Rest" className="lg:row-span-2" link={{ to: '/app/dataroom/activity', label: 'Activity' }} note={`${kinds.active + kinds.rest} of ${plural(kinds.lifting + kinds.active + kinds.rest, 'day')} without lifting.${workoutCounts[today] ? '' : ' Today is not counted yet.'}`}>
+      <div className="surface-card divide-y divide-border">
+        <div className="px-4 py-3">
+          <BarList label="Days by what was logged" bars={[['Lifting', kinds.lifting], ['Only other activity', kinds.active], ['Neither', kinds.rest]].map(([label, count]) => ({ label: String(label), value: Number(count), text: String(count) }))} />
+        </div>
+        {run && spanDays(run) > 1 && <Row title="Most days of lifting in a row" detail={formatSpan(days, run)} value={plural(spanDays(run), 'day')} />}
+        {run && last !== null && <Row title="Last day without lifting" detail={last === today - 1 ? 'yesterday' : `${today - last} days ago`} value={formatDay(days[last])} />}
+      </div>
+    </Section>
+  );
+}
+
+function LastWeek({ timeline }: { timeline: BodyTimeline }) {
+  const load = recentLoad(timeline);
+  if (!load) return null;
+  const { week, usual } = load;
+  return (
+    <Section title="Last 7 days" note="Usually means an average week of the 4 weeks before." link={{ to: '/app/dataroom/training', label: 'Training' }}>
+      <div className="surface-card divide-y divide-border">
+        <Row title="Sets" detail={`usually ${formatNumber(usual.sets)}`} value={formatNumber(week.sets)} valueDetail={describeDifference(week.sets, usual.sets)} />
+        <Row title="Active time" detail={`usually ${formatMinutes(usual.minutes)}`} value={formatMinutes(week.minutes)} valueDetail={describeDifference(week.minutes, usual.minutes)} />
+        <Row title="Rest days from lifting" detail={`usually ${formatNumber(usual.restDays, 1)}`} value={formatNumber(week.restDays)} />
+      </div>
+    </Section>
+  );
 }
 
 export default function DataroomRecovery() {
-  return <DataroomPageShell title="Recovery"><RecoveryContent /></DataroomPageShell>;
+  return <DataroomPage title="Recovery" empty="Log sleep on Today or finish a workout and it appears here.">{view => <RecoverySections {...view} />}</DataroomPage>;
 }

@@ -1,90 +1,156 @@
-import { DataroomPageShell } from '@/components/dataroom/DataroomPageShell';
-import { ActivityTimeline } from '@/components/dataroom/DataroomCharts';
-import { useDataroomRange } from '@/contexts/DataroomRangeContext';
-import { useDataroomData } from '@/hooks/useDataroomData';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { MiniBars } from '@/components/dataroom/Bars';
+import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomPage';
+import { NothingLogged } from '@/components/dataroom/DataroomStates';
+import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplorer';
+import { Row, RowList } from '@/components/dataroom/Rows';
+import { Columns, Section } from '@/components/dataroom/Section';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import type { LoggedActivity } from '@/lib/avatar/timeline';
+import { activityEnergy, activityName, byType, describeDistances, describeGrowth, describeSessions, describeSpeed, readTimings, weekly, type Timing, type TimingRow, type Weekly } from '@/lib/dataroom/activity';
+import { formatDay, formatMinutes, formatNumber, formatSigned, plural } from '@/lib/dataroom/format';
+import { daysWith, formatSpan, spanDays, sumIn, type Span } from '@/lib/dataroom/ranges';
+import { fetchAllRows } from '@/lib/supabasePaging';
 
-function MobilityBalance({ left, right, label, unit = '' }: { left: number | null; right: number | null; label: string; unit?: string }) {
-  if (left == null || right == null) return null;
-  const low = Math.min(left, right);
-  const high = Math.max(left, right);
-  const span = Math.max(1, high - low);
-  const min = low - span * 0.35;
-  const max = high + span * 0.35;
-  const x = (value: number) => 14 + (value - min) / Math.max(0.01, max - min) * 72;
-  return <div className="rounded-xl border border-border bg-card p-3">
-    <div className="flex items-baseline justify-between gap-3"><div className="text-sm font-semibold">{label}</div><div className="type-caption tabular-nums">Δ {Math.abs(left - right).toFixed(1)}{unit ? ` ${unit}` : ''}</div></div>
-    <svg viewBox="0 0 100 24" className="mt-2 h-8 w-full" role="img" aria-label={`${label}: left ${left}${unit}, right ${right}${unit}`}>
-      <line x1={x(left)} y1="12" x2={x(right)} y2="12" stroke="currentColor" strokeWidth="2" opacity="0.3" />
-      <circle cx={x(left)} cy="12" r="4" fill="hsl(var(--background))" stroke="currentColor" strokeWidth="2" />
-      <circle cx={x(right)} cy="12" r="4" fill="currentColor" />
-    </svg>
-    <div className="flex justify-between type-caption tabular-nums"><span>L {left}{unit ? ` ${unit}` : ''}</span><span>R {right}{unit ? ` ${unit}` : ''}</span></div>
-  </div>;
-}
+const within = (activities: LoggedActivity[], { from, to }: Span) => activities.filter(({ day }) => day >= from && day <= to);
+const kilometres = (km: number) => `${formatNumber(km, 1)} km`;
 
-function StatTile({ label, value, unit, sub }: { label: string; value: string; unit?: string; sub?: string }) {
-  return <div className="rounded-xl border border-border bg-card p-3">
-    <div className="type-caption">{label}</div>
-    <div className="mt-1 flex items-baseline gap-1"><span className="text-2xl font-semibold tabular-nums leading-none">{value}</span>{unit && <span className="type-caption">{unit}</span>}</div>
-    {sub && <div className="type-caption mt-1">{sub}</div>}
-  </div>;
-}
-
-function ActivityContent() {
-  const { dateRange } = useDataroomRange();
-  const data = useDataroomData(dateRange);
-  const grouped = new Map<string, { minutes: number; sessions: number; km: number }>();
-  data.activities.forEach(activity => {
-    const key = activity.activity_type || 'Activity';
-    const row = grouped.get(key) || { minutes: 0, sessions: 0, km: 0 };
-    row.minutes += Number(activity.duration_minutes || 0);
-    row.km += Number(activity.distance_km || 0);
-    row.sessions += 1;
-    grouped.set(key, row);
+/** Which activities have an entered time. The page does not wait for it, because only speeds and the word "about" depend on it. */
+function useTimings() {
+  const { user } = useAuth();
+  const { data } = useQuery({
+    enabled: !!user, staleTime: 2 * 60_000,
+    queryKey: ['manual-burns', user?.id, 'timings'],
+    queryFn: () => fetchAllRows<TimingRow>((from, to) => supabase.from('calorie_burns')
+      .select('id,intensity_source,calculation_inputs').eq('user_id', user!.id).eq('source', 'manual').order('id').range(from, to)),
   });
-  const activityRows = [...grouped.entries()].sort((a, b) => b[1].minutes - a[1].minutes);
-  const totalMinutes = activityRows.reduce((sum, [, row]) => sum + row.minutes, 0);
-  const totalKm = activityRows.reduce((sum, [, row]) => sum + row.km, 0);
-  const totalSessions = activityRows.reduce((sum, [, row]) => sum + row.sessions, 0);
-  const activeDays = new Set(data.activities.map(activity => activity.date)).size;
-  const maxMinutes = Math.max(1, ...activityRows.map(([, row]) => row.minutes));
-  const firstMobility = data.mobility.at(0);
-  const latestMobility = data.mobility.at(-1);
-  const movementDelta = (latest: number | null, first: number | null) => latest != null && first != null && data.mobility.length > 1 ? Number((latest - first).toFixed(1)) : null;
-
-  return <div className="space-y-8">
-    <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <StatTile label="Moving time" value={String(Math.round(totalMinutes))} unit="min" sub={`${totalSessions} session${totalSessions === 1 ? '' : 's'}`} />
-      <StatTile label="Distance" value={totalKm ? totalKm.toFixed(1) : '0'} unit="km" sub={totalKm && totalMinutes ? `${(totalMinutes / totalKm).toFixed(1)} min/km avg` : 'No distance logged'} />
-      <StatTile label="Active days" value={String(activeDays)} sub={`${data.rangeDays} days in range`} />
-      <StatTile label="Avg session" value={totalSessions ? String(Math.round(totalMinutes / totalSessions)) : '0'} unit="min" sub={activityRows.length ? `${activityRows.length} activity type${activityRows.length === 1 ? '' : 's'}` : 'No activities'} />
-    </section>
-
-    <section><div className="mb-3"><h2 className="type-section-title">Weekly Activity</h2></div><ActivityTimeline activities={data.activities} /></section>
-
-
-    <section><div className="mb-3"><h2 className="type-section-title">Activity Totals</h2></div>{activityRows.length ? <div className="space-y-2">{activityRows.map(([kind, row]) => <div key={kind} className="rounded-xl border border-border bg-card p-3">
-      <div className="flex items-baseline justify-between gap-3"><div className="text-sm font-semibold capitalize">{kind.replace(/_/g, ' ')}</div><div className="text-sm font-semibold tabular-nums">{Math.round(row.minutes)} min</div></div>
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-energy" style={{ width: `${Math.max(4, (row.minutes / maxMinutes) * 100)}%` }} /></div>
-      <div className="type-caption mt-2 tabular-nums">{row.sessions} session{row.sessions === 1 ? '' : 's'}{row.km ? ` · ${row.km.toFixed(1)} km · ${(row.minutes / row.km).toFixed(1)} min/km` : ''}</div>
-    </div>)}</div> : <div className="border-y border-border py-5 type-caption">No activities in this range.</div>}</section>
-
-
-    {latestMobility && <section><div className="mb-3"><h2 className="type-section-title">Left vs Right</h2><p className="type-caption mt-1">Hollow = left · filled = right</p></div><div className="grid gap-3 md:grid-cols-2"><MobilityBalance label="Knee-to-wall" left={latestMobility.knee_to_wall_left_cm} right={latestMobility.knee_to_wall_right_cm} unit="cm"/><MobilityBalance label="Hip 90/90" left={latestMobility.hip_90_90_left} right={latestMobility.hip_90_90_right}/></div></section>}
-
-    <section><div className="mb-3"><h2 className="type-section-title">Mobility Assessments</h2></div>{latestMobility ? <div className="divide-y divide-border border-y border-border">
-      {[
-        ['Knee-to-wall · left', latestMobility.knee_to_wall_left_cm, firstMobility?.knee_to_wall_left_cm, 'cm'],
-        ['Knee-to-wall · right', latestMobility.knee_to_wall_right_cm, firstMobility?.knee_to_wall_right_cm, 'cm'],
-        ['Hip 90/90 · left', latestMobility.hip_90_90_left, firstMobility?.hip_90_90_left, ''],
-        ['Hip 90/90 · right', latestMobility.hip_90_90_right, firstMobility?.hip_90_90_right, ''],
-      ].map(([label, latest, first, unit]) => { const change = movementDelta(latest as number | null, first as number | null); return <div key={String(label)} className="py-3 flex items-center justify-between gap-3"><div className="text-sm font-semibold">{label}</div><div className="text-right"><div className="text-sm font-semibold tabular-nums">{latest == null ? 'Not recorded' : `${latest}${unit ? ` ${unit}` : ''}`}</div>{change != null && <div className="type-caption tabular-nums">{change > 0 ? '+' : ''}{change}{unit ? ` ${unit}` : ''}</div>}</div></div>; })}
-      <div className="py-3 flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">Deep squat</div><div className="type-caption mt-0.5">{latestMobility.heels_down == null ? 'Heel position not recorded' : latestMobility.heels_down ? 'Heels down' : 'Heels not down'}</div></div><div className="text-sm font-semibold capitalize">{latestMobility.deep_squat_depth || 'Not recorded'}</div></div>
-      {latestMobility.discomfort && <div className="py-3"><div className="text-sm font-semibold">Discomfort</div><p className="type-caption mt-1">{latestMobility.discomfort}</p></div>}
-    </div> : <div className="border-y border-border py-5 type-caption">No mobility assessments in this range.</div>}</section>
-  </div>;
+  return useMemo(() => readTimings(data ?? []), [data]);
 }
+
+function ActivitySections({ timeline, span, bars, byWeek, before, period }: DataroomView) {
+  const { days, activities, distanceKm, domains: { activity } } = timeline;
+  const timings = useTimings();
+  const first = activities[0].day, last = activities[activities.length - 1].day;
+
+  /** The chart starts with the first activity: the time before it was not logged, so an empty stretch would look like sitting still. */
+  const shown = useMemo<Span>(() => ({ from: Math.max(span.from, first), to: span.to }), [span, first]);
+  const steps = useMemo(() => bars.filter(bar => bar.to >= shown.from).map(bar => ({ from: Math.max(bar.from, shown.from), to: bar.to })), [bars, shown]);
+
+  const metrics = useMemo<Metric[]>(() => {
+    const inSteps = steps.map(step => within(activities, step));
+    const active = daysWith(activity.counts, shown);
+    /** `size` is how much of the logged unit makes one of the shown unit. */
+    const metric = (values: ArrayLike<number>, size: number, context: (average: Weekly) => string, describe = describeSessions) => {
+      const average = weekly(values, span);
+      return {
+        value: average && average.perWeek / size, context: average ? context(average) : undefined,
+        marks: steps.map((step, i) => ({ ...step, value: sumIn(values, step) / size || null, note: describe(inSteps[i]) || undefined })),
+        summary: average ? describeGrowth(values, span, before, period) ?? `Active on ${active} of ${plural(spanDays(shown), 'day')}` : `Last activity ${formatDay(days[last])}`,
+      };
+    };
+    const total = (show: (value: number) => string) => ({ total, counted }: Weekly) => {
+      if (spanDays(counted) < 7) return `since ${formatDay(days[counted.from])}`;
+      if (spanDays(span) === 7) return `${show(total / 7)} a day`;
+      return `${show(total)} ${counted.from > span.from ? `since ${formatDay(days[counted.from])}` : period === 'year' ? 'in a year' : `in ${period}`}`;
+    };
+    const chart = byWeek ? 'by week' : 'by day';
+    return [
+      { label: 'Time a week', chart: `Hours of activity, ${chart}`, format: value => formatMinutes(value * 60), ...metric(activity.amounts, 60, total(formatMinutes)) },
+      { label: 'Distance a week', chart: `Kilometres, ${chart}`, unit: 'km', format: value => formatNumber(value, 1), ...metric(distanceKm, 1, total(value => `${formatNumber(value, value < 10 ? 1 : 0)} km`), describeDistances) },
+      { label: 'Sessions a week', chart: `Sessions, ${chart}`, format: value => formatNumber(value, 1), ...metric(activity.counts, 1, ({ counted }) => `on ${active} of ${plural(spanDays(counted), 'day')}`) },
+      { label: 'Energy a week', chart: `Estimated energy, ${chart}`, unit: 'kcal', ...metric(activityEnergy(timeline), 1, () => 'estimate') },
+    ];
+  }, [timeline, days, activities, activity, distanceKm, last, span, shown, steps, byWeek, before, period]);
+
+  const inRange = within(activities, shown);
+  return (
+    <>
+      <MetricExplorer days={days} span={shown} metrics={metrics} />
+      <Columns>
+        {inRange.length > 0 && <Types activities={inRange} steps={steps} days={days} timings={timings} />}
+        {inRange.length > 0 && <Sessions activities={inRange} days={days} timings={timings} />}
+        <AnkleMobility />
+      </Columns>
+    </>
+  );
+}
+
+interface ListProps { activities: LoggedActivity[]; days: string[]; timings: Map<string, Timing> }
+const isAssumed = (activity: LoggedActivity, timings: Map<string, Timing>) => activity.id !== undefined && timings.get(activity.id) === 'assumed';
+
+function Types({ activities, steps, days, timings }: ListProps & { steps: Span[] }) {
+  const types = useMemo(() => byType(activities, timings), [activities, timings]);
+  const assumed = activities.filter(activity => isAssumed(activity, timings)).length;
+  return (
+    <Section title="By type">
+      <ul className="surface-card divide-y divide-border">
+        {types.map(({ type, sessions, minutes, km, longest, speed }) => {
+          const course = steps.map(step => within(activities, step).reduce((total, activity) => total + (activity.type === type ? activity.minutes : 0), 0) || null);
+          return (
+            <li key={type}>
+              <Row title={activityName(type)} detail={plural(sessions, 'session')} value={formatMinutes(minutes)} valueDetail={km ? kilometres(km) : undefined} />
+              <div className="space-y-2 px-4 pb-3">
+                {steps.length > 7 && course.filter(Boolean).length > 2 && <MiniBars className="h-8" values={course} />}
+                <p className="type-caption tabular-nums">
+                  {[`${km ? `Farthest ${kilometres(longest.km)}` : `Longest ${formatMinutes(longest.minutes)}`}, ${formatDay(days[longest.day])}`, speed !== null && `${describeSpeed(type, speed)} on average`].filter(Boolean).join(' | ')}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {assumed > 0 && <p className="type-caption mt-3 text-pretty">{assumed === activities.length ? 'Times are worked out from the distance.' : `The time of ${assumed} of ${plural(activities.length, 'session')} is worked out from the distance.`}{types.some(({ speed }) => speed !== null) && ' Average speeds leave these out.'}</p>}
+    </Section>
+  );
+}
+
+function Sessions({ activities, days, timings }: ListProps) {
+  const items = useMemo(() => [...activities].reverse(), [activities]);
+  return (
+    <Section title="Sessions" link={{ to: '/app/dataroom/history?show=activity', label: 'Edit in History' }}>
+      <RowList name="sessions" items={items} keyOf={item => item.id ?? `${item.day} ${item.type}`} initial={6}>
+        {item => (
+          <Row
+            title={activityName(item.type)}
+            detail={formatSpan(days, { from: item.day, to: item.day })}
+            value={`${isAssumed(item, timings) ? 'about ' : ''}${formatMinutes(item.minutes)}`}
+            valueDetail={[item.km > 0 && kilometres(item.km), item.calories > 0 && `about ${formatNumber(item.calories)} kcal`].filter(Boolean).join(' | ')}
+          />
+        )}
+      </RowList>
+    </Section>
+  );
+}
+
+const KNEES = [['knee_to_wall_left_cm', 'Left'], ['knee_to_wall_right_cm', 'Right']] as const;
+
+/** Entered with the body measurements, and by most people never. */
+function AnkleMobility() {
+  const { user } = useAuth();
+  const { data = [] } = useQuery({
+    enabled: !!user, staleTime: 2 * 60_000,
+    queryKey: ['dataroom-mobility', user?.id, 'knee to wall'],
+    queryFn: () => fetchAllRows((from, to) => supabase.from('mobility_assessments')
+      .select('assessment_date,knee_to_wall_left_cm,knee_to_wall_right_cm').eq('user_id', user!.id).order('assessment_date').order('id').range(from, to)),
+  });
+  const sides = KNEES.map(([field, title]) => ({ title, readings: data.flatMap(row => (Number(row[field]) > 0 ? [{ date: row.assessment_date, cm: Number(row[field]) }] : [])) })).filter(side => side.readings.length);
+  if (!sides.length) return null;
+  return (
+    <Section title="Ankle mobility" note="How far the toes can be from the wall while the knee touches it, heel down.">
+      <div className="surface-card divide-y divide-border">
+        {sides.map(({ title, readings }) => {
+          const start = readings[0], latest = readings[readings.length - 1];
+          return <Row key={title} title={title} detail={formatDay(latest.date)} value={`${formatNumber(latest.cm, 1)} cm`} valueDetail={readings.length > 1 ? `${formatSigned(latest.cm - start.cm, 1)} cm since ${formatDay(start.date)}` : 'measured once'} />;
+        })}
+      </div>
+    </Section>
+  );
+}
+
+const EMPTY = 'Log a walk, ride or run on Today and it appears here.';
 
 export default function DataroomActivity() {
-  return <DataroomPageShell title="Activity & Movement"><ActivityContent /></DataroomPageShell>;
+  return <DataroomPage title="Activity" empty={EMPTY}>{view => (view.timeline.activities.length ? <ActivitySections {...view} /> : <NothingLogged>{EMPTY}</NothingLogged>)}</DataroomPage>;
 }

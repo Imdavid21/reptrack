@@ -1,129 +1,150 @@
-import { useMemo, useState } from 'react';
-import { format } from 'date-fns';
-import { ChevronRight, Dumbbell, Footprints, Moon, Scale, Utensils } from 'lucide-react';
-import { MainLayout } from '@/components/layout/MainLayout';
-import { useNavigate } from 'react-router-dom';
-import { useWorkouts } from '@/hooks/useWorkouts';
-import { useDailyMetrics } from '@/hooks/useDailyMetrics';
-import { useCalorieHistory } from '@/hooks/useCalorieHistory';
-import { useManualBurns, type BurnEntry } from '@/hooks/useCalorieBurn';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useReducedMotion } from 'framer-motion';
+import { ChevronDown } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { DataroomPage } from '@/components/dataroom/DataroomPage';
+import { LoadError, PageSkeleton } from '@/components/dataroom/DataroomStates';
+import { HistoryDay, HistoryEntry } from '@/components/dataroom/HistoryDay';
+import { MetricEditor } from '@/components/dataroom/MetricEditor';
+import { RowList } from '@/components/dataroom/Rows';
+import { Segmented } from '@/components/dataroom/Segmented';
 import { EditActivityDialog } from '@/components/health/EditActivityDialog';
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
-import { Input } from '@/components/ui/input';
-import { parseDateKey } from '@/lib/dateKey';
-import { DataroomRangeProvider, useDataroomRange } from '@/contexts/DataroomRangeContext';
-import { DataroomRangeSelector } from '@/components/dataroom/DataroomRangeSelector';
+import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
+import { useAuth } from '@/hooks/useAuth';
+import { useManualBurns } from '@/hooks/useCalorieBurn';
+import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
+import { supabase } from '@/integrations/supabase/client';
+import type { BodyTimeline } from '@/lib/avatar/timeline';
+import { buildHistory, entriesOf, kindsIn, monthsOf, type Edit, type Month, type WorkoutRow } from '@/lib/dataroom/history';
+import { fetchAllRows } from '@/lib/supabasePaging';
+import { cn } from '@/lib/utils';
 
-function sleepLabel(hours: number) {
-  const whole = Math.floor(hours);
-  const minutes = Math.round((hours - whole) * 60);
-  return minutes ? `${whole}h ${minutes}m` : `${whole}h`;
+/** What the timeline leaves out: the stored energy estimate, skipped workouts and workouts without a set. */
+function useWorkoutRows() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['workouts', user?.id, 'history'],
+    queryFn: () => fetchAllRows<WorkoutRow>((from, to) => supabase.from('workouts')
+      .select('id,date,day_name,is_skipped,workout_duration_minutes,estimated_net_kcal').eq('user_id', user!.id).order('completed_at').order('id').range(from, to)),
+    enabled: !!user, staleTime: 2 * 60_000, gcTime: 30 * 60_000,
+  });
 }
 
-function weightLabel(value: number) {
-  return `${Number(value.toFixed(2))} kg`;
-}
+/** Rows of the newest month that are shown at first. A month that was opened on purpose shows all of its days. */
+const FIRST_ROWS = 14;
 
-type MetricEdit = {
-  type: 'weight' | 'sleep';
-  date: string;
-  weight: string;
-  hours: number;
-  minutes: number;
-};
+function Log({ timeline, workouts }: { timeline: BodyTimeline; workouts: WorkoutRow[] }) {
+  const history = useMemo(() => buildHistory(timeline, workouts), [timeline, workouts]);
+  const kinds = useMemo(() => kindsIn(history), [history]);
+  /** Another page can lead straight to one kind, such as `?show=sleep`. */
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useKeptState('kind', params.get('show'));
+  const kind = kinds.find(({ value }) => value === chosen)?.value ?? 'all';
+  const months = useMemo(() => monthsOf(history, kind), [history, kind]);
+  /** Months and days that were opened or closed by hand, by their date. */
+  const [toggled, setToggled] = useKeptState<Record<string, boolean>>('open', {});
+  const toggle = (key: string, open: boolean) => setToggled(current => ({ ...current, [key]: open }));
+  // The frame of the page can be ready before the workouts are, when it is still too short to be scrolled.
+  useKeptPlace(true);
 
-function HistoryContent() {
-  const navigate = useNavigate();
-  const { days, dateRange } = useDataroomRange();
-  const { from, to } = dateRange;
-  const { workouts } = useWorkouts();
-  const { data: metrics, upsertMetrics, isUpserting } = useDailyMetrics({ from, to });
-  const { data: calories = [] } = useCalorieHistory({ from, to });
-  const { data: manualBurns = [], updateBurn, deleteBurn } = useManualBurns(days);
-  const [editingBurn, setEditingBurn] = useState<BurnEntry | null>(null);
-  const [metricEdit, setMetricEdit] = useState<MetricEdit | null>(null);
+  const [editor, setEditor] = useState<{ edit: Edit; open: boolean } | null>(null);
+  const keepFocus = useFocusReturn(editor?.open ?? false);
+  const onEdit = (edit: Edit) => { keepFocus(); setEditor({ edit, open: true }); };
+  /** A save that ends after the person moved on leaves the editor alone that is open by then. */
+  const onClose = () => setEditor(current => (current.edit === editor.edit ? { ...current, open: false } : current));
 
-  const metricsByDate = useMemo(() => new Map((metrics?.dataPoints || []).map(row => [row.date, row])), [metrics?.dataPoints]);
-  const caloriesByDate = useMemo(() => new Map(calories.map(row => [row.date, row])), [calories]);
-  const burnsByDate = useMemo(() => manualBurns.reduce((map, burn) => {
-    if (burn.date < format(from, 'yyyy-MM-dd') || burn.date > format(to, 'yyyy-MM-dd')) return map;
-    const current = map.get(burn.date) || [];
-    current.push(burn);
-    map.set(burn.date, current);
-    return map;
-  }, new Map<string, BurnEntry[]>()), [manualBurns, from, to]);
-  const workoutsByDate = useMemo(() => workouts.reduce((map, workout) => {
-    if (workout.date < format(from, 'yyyy-MM-dd') || workout.date > format(to, 'yyyy-MM-dd')) return map;
-    const current = map.get(workout.date) || [];
-    current.push(workout);
-    map.set(workout.date, current);
-    return map;
-  }, new Map<string, typeof workouts>()), [workouts, from, to]);
-
-  const daysWithData = useMemo(() => {
-    const dates = new Set<string>();
-    metricsByDate.forEach((metric, date) => {
-      if ((metric.bodyweight != null && metric.bodyweight > 0) || (metric.sleep_hours != null && metric.sleep_hours > 0)) dates.add(date);
-    });
-    caloriesByDate.forEach((entry, date) => { if (entry.intake > 0 || entry.burned > 0) dates.add(date); });
-    burnsByDate.forEach((entries, date) => { if (entries.length) dates.add(date); });
-    workoutsByDate.forEach((entries, date) => { if (entries.length) dates.add(date); });
-    return [...dates].sort((a, b) => b.localeCompare(a));
-  }, [metricsByDate, caloriesByDate, burnsByDate, workoutsByDate]);
-
-  const startMetricEdit = (type: 'weight' | 'sleep', date: string) => {
-    const metric = metricsByDate.get(date);
-    const sleep = Number(metric?.sleep_hours || 0);
-    setMetricEdit({ type, date, weight: metric?.bodyweight ? String(metric.bodyweight) : '', hours: Math.floor(sleep), minutes: Math.round((sleep % 1) * 60) });
-  };
-
-  const saveMetric = async () => {
-    if (!metricEdit) return;
-    if (metricEdit.type === 'weight') {
-      const value = Number(metricEdit.weight);
-      if (!Number.isFinite(value) || value <= 0) return;
-      await upsertMetrics({ date: metricEdit.date, bodyweight: Math.round(value * 100) / 100 });
-    } else {
-      const value = metricEdit.hours + metricEdit.minutes / 60;
-      if (value <= 0 || value > 24) return;
-      await upsertMetrics({ date: metricEdit.date, sleep_hours: Math.round(value * 100) / 100 });
-    }
-    setMetricEdit(null);
-  };
-
-  return <MainLayout wide showBack backTo="/app/dataroom">
-    <div className="mx-auto w-full max-w-[900px] pb-10">
-      <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><h1 className="type-page-title">History</h1><DataroomRangeSelector /></header>
-
-      {daysWithData.length === 0 ? <section className="rounded-[20px] border border-border bg-card px-5 py-12 text-center"><p className="font-semibold">No records in this range.</p><button onClick={() => navigate('/app/train')} className="mt-4 min-h-11 text-sm font-semibold underline underline-offset-4">Start workout</button></section> : <div className="border-y border-border divide-y divide-border">
-        {daysWithData.map(date => {
-          const metric = metricsByDate.get(date);
-          const nutrition = caloriesByDate.get(date);
-          const dayBurns = burnsByDate.get(date) || [];
-          const dayWorkouts = workoutsByDate.get(date) || [];
-          const isToday = date === format(new Date(), 'yyyy-MM-dd');
-          return <section key={date} className="py-5">
-            <div className="mb-3"><div className="text-sm font-semibold">{isToday ? 'Today' : format(parseDateKey(date), 'EEEE, MMM d')}</div><div className="type-caption mt-0.5">{date}</div></div>
-            <div className="divide-y divide-border rounded-[18px] border border-border bg-card overflow-hidden">
-              {dayWorkouts.map(workout => {
-                const skipped = (workout as typeof workout & { is_skipped?: boolean }).is_skipped;
-                return <button key={workout.id} onClick={() => skipped ? undefined : navigate(`/app/dataroom/workout/${workout.id}`)} disabled={skipped} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left enabled:hover:bg-muted/30 disabled:cursor-default"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Dumbbell className="h-4 w-4"/></span><span className="flex-1 min-w-0"><span className="block text-sm font-semibold">{workout.day_name}{skipped ? ' · skipped' : ''}</span>{workout.workout_duration_minutes && <span className="block type-caption mt-0.5">{Math.round(workout.workout_duration_minutes)} min</span>}</span>{!skipped && workout.estimated_net_kcal != null && <span className="text-sm font-semibold tabular-nums shrink-0">~{Math.round(workout.estimated_net_kcal)} kcal</span>}{!skipped && <ChevronRight className="h-4 w-4 text-muted-foreground"/>}</button>;
-              })}
-              {metric?.bodyweight != null && metric.bodyweight > 0 && <button onClick={() => startMetricEdit('weight', date)} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/30"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Scale className="h-4 w-4"/></span><span className="flex-1 text-sm font-semibold">Bodyweight</span><span className="text-sm font-semibold tabular-nums">{weightLabel(metric.bodyweight)}</span></button>}
-              {metric?.sleep_hours != null && metric.sleep_hours > 0 && <button onClick={() => startMetricEdit('sleep', date)} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/30"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Moon className="h-4 w-4"/></span><span className="flex-1 text-sm font-semibold">Sleep</span><span className="text-sm font-semibold tabular-nums">{sleepLabel(metric.sleep_hours)}</span></button>}
-              {nutrition && nutrition.intake > 0 && <button onClick={() => navigate('/app/dataroom/nutrition')} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/30"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Utensils className="h-4 w-4"/></span><span className="flex-1 text-sm font-semibold">Food</span><span className="text-sm font-semibold tabular-nums">{Math.round(nutrition.intake).toLocaleString()} kcal</span></button>}
-              {dayBurns.map(burn => <button key={burn.id} onClick={() => setEditingBurn(burn)} className="w-full min-h-14 px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/30"><span className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center"><Footprints className="h-4 w-4"/></span><span className="flex-1"><span className="block text-sm font-semibold capitalize">{(burn.activity_type || 'Activity').replace(/_/g, ' ')}</span><span className="block type-caption mt-0.5">{burn.distance_km != null ? `${Number(burn.distance_km).toFixed(1)} km` : `${burn.duration_minutes || 0} min`}</span></span><span className="text-sm font-semibold tabular-nums">~{Math.round(burn.calories)} kcal</span></button>)}
-            </div>
-          </section>;
-        })}
-      </div>}
-
-      <EditActivityDialog burn={editingBurn} onClose={() => setEditingBurn(null)} onSave={input => updateBurn.mutateAsync(input)} onDelete={id => deleteBurn.mutateAsync(id)} />
-      <Drawer open={!!metricEdit} onOpenChange={open => !open && setMetricEdit(null)}><DrawerContent className="rounded-t-[28px]"><DrawerHeader className="px-5 text-left"><DrawerTitle>{metricEdit?.type === 'weight' ? 'Bodyweight' : 'Sleep'}{metricEdit ? ` · ${format(parseDateKey(metricEdit.date), 'MMM d')}` : ''}</DrawerTitle></DrawerHeader>{metricEdit && <div className="px-5 pb-[max(24px,env(safe-area-inset-bottom))] space-y-5">{metricEdit.type === 'weight' ? <div><label htmlFor="history-weight" className="type-caption">Weight (kg)</label><Input id="history-weight" autoFocus type="number" inputMode="decimal" step="0.01" value={metricEdit.weight} onChange={event => setMetricEdit(value => value ? { ...value, weight: event.target.value } : null)} className="mt-1 h-14 text-xl tabular-nums"/></div> : <div className="grid grid-cols-2 gap-3"><div><label htmlFor="history-sleep-hours" className="type-caption">Hours</label><Input id="history-sleep-hours" autoFocus type="number" inputMode="numeric" min="0" max="23" value={metricEdit.hours} onChange={event => setMetricEdit(value => value ? { ...value, hours: Math.max(0, Math.min(23, Number(event.target.value))) } : null)} className="mt-1 h-14 text-xl tabular-nums"/></div><div><label htmlFor="history-sleep-minutes" className="type-caption">Minutes</label><Input id="history-sleep-minutes" type="number" inputMode="numeric" min="0" max="59" value={metricEdit.minutes} onChange={event => setMetricEdit(value => value ? { ...value, minutes: Math.max(0, Math.min(59, Number(event.target.value))) } : null)} className="mt-1 h-14 text-xl tabular-nums"/></div></div>}<button onClick={saveMetric} disabled={isUpserting} className="w-full min-h-14 rounded-2xl bg-foreground text-background font-semibold disabled:opacity-50">{isUpserting ? 'Saving…' : 'Save'}</button></div>}</DrawerContent></Drawer>
+  return (
+    <div>
+      {kinds.length > 2 && <Segmented label="What to show" options={kinds} value={kind} onChange={setChosen} className="mb-4 auto-cols-auto sm:max-w-lg" />}
+      {months.map(month => {
+        const open = toggled[month.key] ?? month.recent;
+        const initial = month.recent ? FIRST_ROWS : 31;
+        return (
+          <MonthSection key={month.key} month={month} open={open} onToggle={() => toggle(month.key, !open)}>
+            {kind === 'all' ? (
+              <RowList name={month.key} items={month.logs} keyOf={log => log.date} initial={initial}>
+                {log => <HistoryDay log={log} open={toggled[log.date] ?? false} onToggle={() => toggle(log.date, !toggled[log.date])} onEdit={onEdit} />}
+              </RowList>
+            ) : (
+              <RowList name={month.key} items={month.logs.flatMap(log => entriesOf(log, kind))} keyOf={entry => entry.id} initial={initial}>
+                {entry => <HistoryEntry entry={entry} onEdit={onEdit} />}
+              </RowList>
+            )}
+          </MonthSection>
+        );
+      })}
+      {editor && <Editor {...editor} onClose={onClose} />}
     </div>
-  </MainLayout>;
+  );
+}
+
+function MonthSection({ month, open, onToggle, children }: { month: Month; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const id = useId();
+  const section = useRef<HTMLElement>(null);
+  const behavior = useReducedMotion() ? 'auto' : 'smooth';
+  const press = () => {
+    onToggle();
+    // A month that opens low on the screen moves up, so that its days can be seen.
+    if (!open) requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'nearest', behavior }));
+  };
+  return (
+    <section ref={section} className="scroll-mb-20 scroll-mt-14 border-b border-border last:border-0">
+      <h2 className="text-xl font-bold">
+        <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={press} className="flex min-h-14 w-full items-center gap-3 pr-4 text-left transition-colors hover:text-muted-foreground">
+          <span className="flex-1">{month.title}</span>
+          <span className="type-caption tracking-normal tabular-nums">{month.count}</span>
+          <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+        </button>
+      </h2>
+      {open && <div id={id} className="pb-6">{children}</div>}
+    </section>
+  );
+}
+
+function Editor({ edit, open, onClose }: { edit: Edit; open: boolean; onClose: () => void }) {
+  if (edit.what === 'activity') return <ActivityEditor edit={edit} open={open} onClose={onClose} />;
+  if (edit.what === 'measurements') return <MeasurementsSheet date={edit.date} open={open} onOpenChange={onClose} />;
+  return <MetricEditor {...edit} open={open} onClose={onClose} />;
+}
+
+function ActivityEditor({ edit: { date, activity }, open, onClose }: { edit: Extract<Edit, { what: 'activity' }>; open: boolean; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const { updateBurn, deleteBurn } = useManualBurns(1);
+  const burn = useMemo(() => ({
+    id: activity.id, date, source: 'manual', activity_type: activity.type, calories: activity.calories,
+    duration_minutes: activity.minutes || null, distance_km: activity.km || null,
+  }), [activity, date]);
+  const store = async (write: () => Promise<unknown>) => {
+    try {
+      // Without a connection the request would wait and say nothing.
+      if (!navigator.onLine) throw new Error('offline');
+      await write();
+    } catch {
+      throw new Error('The activity was not saved. Check your connection and try again.');
+    }
+    // The dialog closes on the corrected list, not on the one from before.
+    await queryClient.invalidateQueries({ queryKey: ['manual-burns'] }, { cancelRefetch: false });
+  };
+  return <EditActivityDialog burn={open ? burn : null} onClose={onClose} onSave={input => store(() => updateBurn.mutateAsync(input))} onDelete={id => store(() => deleteBurn.mutateAsync(id))} />;
+}
+
+/** After an editor closes, the keyboard goes on at the row it was opened from, or around it when that row is gone. */
+function useFocusReturn(isAway: boolean) {
+  const places = useRef<(HTMLElement | null | undefined)[]>([]);
+  useEffect(() => { if (!isAway) places.current.find(place => place?.isConnected)?.focus(); }, [isAway]);
+  return () => {
+    const row = document.activeElement as HTMLElement;
+    const day = row.closest('ul')?.closest('li');
+    places.current = [row, day?.querySelector('button'), row.closest('section')?.querySelector('button')];
+  };
 }
 
 export default function History() {
-  return <DataroomRangeProvider><HistoryContent /></DataroomRangeProvider>;
+  const { data: workouts, error, refetch } = useWorkoutRows();
+  return (
+    <DataroomPage title="History" range={false} empty="Log a workout, a meal or your weight on Today and the day appears here.">
+      {({ timeline }) => (workouts ? <Log timeline={timeline} workouts={workouts} /> : error ? <LoadError onRetry={refetch} /> : <PageSkeleton />)}
+    </DataroomPage>
+  );
 }
