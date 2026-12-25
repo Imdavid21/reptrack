@@ -193,6 +193,7 @@ export function useOfflineSync() {
         }
 
         queryClient.invalidateQueries({ queryKey: ['workouts'] });
+        queryClient.invalidateQueries({ queryKey: ['workout-details'] });
         queryClient.invalidateQueries({ queryKey: ['habitsData'] });
         queryClient.invalidateQueries({ queryKey: ['personalRecords'] });
         queryClient.invalidateQueries({ queryKey: ['exerciseSets'] });

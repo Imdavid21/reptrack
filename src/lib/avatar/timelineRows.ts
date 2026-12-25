@@ -24,7 +24,7 @@ export interface TimelineRows {
 }
 
 /** First number in a logged value. "Level 5" is a machine setting, not a load, so it reads as no weight. */
-function readNumber(value: Loose): number {
+export function readNumber(value: Loose): number {
   if (typeof value !== 'string') return Number(value) || 0;
   return /level/i.test(value) ? 0 : Number(value.match(/\d+(\.\d+)?/)?.[0] ?? 0);
 }
@@ -39,7 +39,7 @@ const recorded = (value: number | null) => (value == null ? undefined : Number(v
 
 const names = new Map<string, string>();
 /** One name for every spelling of an exercise. Remembered, because the same few names repeat across thousands of sets. */
-function nameOf(name: string): string {
+export function exerciseOf(name: string): string {
   let known = names.get(name);
   if (known === undefined) names.set(name, known = getCanonicalName(stripSetSuffix(name)));
   return known;
@@ -54,7 +54,7 @@ function uncopiedSets(rows: TimelineRows, dateOf: Map<string, string>): LoggedSe
     if (!date || copied.has(id)) return false;
     if (!sessionOf.has(date)) sessionOf.set(date, id);
     return sessionOf.get(date) === id;
-  }).map(set => ({ ...set, exercise: nameOf(set.exercise_name), order: set.set_number ?? 0 }));
+  }).map(set => ({ ...set, exercise: exerciseOf(set.exercise_name), order: set.set_number ?? 0 }));
 }
 
 export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'> {
@@ -63,7 +63,7 @@ export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'
   const byStart = (a: string, b: string) => (started.get(a) ?? 0) - (started.get(b) ?? 0);
   const workouts = rows.workouts.filter(workout => !workout.is_skipped).sort((a, b) => byStart(a.id, b.id));
   const dateOf = new Map(workouts.map(workout => [workout.id, workout.date]));
-  const sets = [...rows.exercises.map(set => ({ ...set, exercise: nameOf(set.name), order: set.sort_order ?? 0 })), ...uncopiedSets(rows, dateOf)]
+  const sets = [...rows.exercises.map(set => ({ ...set, exercise: exerciseOf(set.name), order: set.sort_order ?? 0 })), ...uncopiedSets(rows, dateOf)]
     .filter(set => dateOf.has(set.workout_id))
     .sort((a, b) => byStart(a.workout_id, b.workout_id) || a.order - b.order);
   const hasSets = new Set(sets.map(set => set.workout_id));

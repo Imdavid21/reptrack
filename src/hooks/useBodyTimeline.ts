@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserPreferences } from './useUserPreferences';
@@ -16,6 +16,42 @@ function reuse(inputs: readonly unknown[], build: () => BodyTimeline | null): Bo
   return latest.timeline;
 }
 
+const kept = { staleTime: 2 * 60_000, gcTime: 30 * 60_000 };
+
+/** Three of the timeline's queries, which the page of a single workout reads as well. */
+export const metricRows = (userId: string) => queryOptions({
+  ...kept,
+  queryKey: ['dailyMetrics', userId, 'timeline'],
+  queryFn: () => fetchAllRows<TimelineRows['metrics'][number]>((from, to) => supabase.from('daily_metrics')
+    .select('date,bodyweight,sleep_hours,energy_level,pullups,supplements').eq('user_id', userId).order('date').range(from, to)),
+});
+export const workoutRows = (userId: string) => queryOptions({
+  ...kept,
+  queryKey: ['workouts', userId, 'timeline'],
+  queryFn: async () => {
+    const [sessions, habits] = await Promise.all([
+      fetchAllRows<TimelineRows['workouts'][number]>((from, to) => supabase.from('workouts')
+        .select('id,date,started_at,day_name,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
+      fetchAllRows<TimelineRows['habits'][number]>((from, to) => supabase.from('habits')
+        .select('workout_id,energy_level,pullups,supplements,water_intake,workouts!inner(user_id)').eq('workouts.user_id', userId).order('id').range(from, to)),
+    ]);
+    return { sessions, habits };
+  },
+});
+export const setRows = (userId: string) => queryOptions({
+  ...kept,
+  queryKey: ['exerciseSets', userId, 'timeline'],
+  queryFn: async () => {
+    const [current, legacy] = await Promise.all([
+      fetchAllRows<TimelineRows['exercises'][number]>((from, to) => supabase.from('exercises')
+        .select('workout_id,name,actual_weight,actual_reps,sort_order,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
+      fetchAllRows<TimelineRows['legacySets'][number]>((from, to) => supabase.from('exercise_sets')
+        .select('workout_id,exercise_name,actual_weight,actual_reps,set_number,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
+    ]);
+    return { current, legacy };
+  },
+});
+
 /**
  * Loads everything the account has ever logged and lays it out per day.
  *
@@ -26,40 +62,11 @@ export function useBodyTimeline() {
   const { user } = useAuth();
   const { preferences, isLoading: preferencesLoading, error: preferencesError, refetch: refetchPreferences } = useUserPreferences();
   const userId = user?.id ?? '';
-  const options = { enabled: !!user, staleTime: 2 * 60_000, gcTime: 30 * 60_000 };
+  const options = { ...kept, enabled: !!user };
 
-  const metrics = useQuery({
-    ...options,
-    queryKey: ['dailyMetrics', user?.id, 'timeline'],
-    queryFn: () => fetchAllRows<TimelineRows['metrics'][number]>((from, to) => supabase.from('daily_metrics')
-      .select('date,bodyweight,sleep_hours,energy_level,pullups,supplements').eq('user_id', userId).order('date').range(from, to)),
-  });
-  const workouts = useQuery({
-    ...options,
-    queryKey: ['workouts', user?.id, 'timeline'],
-    queryFn: async () => {
-      const [sessions, habits] = await Promise.all([
-        fetchAllRows<TimelineRows['workouts'][number]>((from, to) => supabase.from('workouts')
-          .select('id,date,started_at,day_name,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
-        fetchAllRows<TimelineRows['habits'][number]>((from, to) => supabase.from('habits')
-          .select('workout_id,energy_level,pullups,supplements,water_intake,workouts!inner(user_id)').eq('workouts.user_id', userId).order('id').range(from, to)),
-      ]);
-      return { sessions, habits };
-    },
-  });
-  const sets = useQuery({
-    ...options,
-    queryKey: ['exerciseSets', user?.id, 'timeline'],
-    queryFn: async () => {
-      const [current, legacy] = await Promise.all([
-        fetchAllRows<TimelineRows['exercises'][number]>((from, to) => supabase.from('exercises')
-          .select('workout_id,name,actual_weight,actual_reps,sort_order,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
-        fetchAllRows<TimelineRows['legacySets'][number]>((from, to) => supabase.from('exercise_sets')
-          .select('workout_id,exercise_name,actual_weight,actual_reps,set_number,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
-      ]);
-      return { current, legacy };
-    },
-  });
+  const metrics = useQuery({ ...metricRows(userId), enabled: !!user });
+  const workouts = useQuery({ ...workoutRows(userId), enabled: !!user });
+  const sets = useQuery({ ...setRows(userId), enabled: !!user });
   const activities = useQuery({
     ...options,
     queryKey: ['manual-burns', user?.id, 'timeline'],

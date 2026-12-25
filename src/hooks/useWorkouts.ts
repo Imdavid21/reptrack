@@ -204,6 +204,7 @@ export function useWorkouts() {
       }
       if ((workout as any).is_skipped !== undefined) patch.is_skipped = (workout as any).is_skipped;
       if ((workout as any).notes !== undefined) patch.notes = (workout as any).notes;
+      if (workout.day_name !== undefined) patch.day_name = workout.day_name;
       if (workout.date !== undefined) patch.date = workout.date;
       if (workout.started_at !== undefined) patch.started_at = workout.started_at;
       if (workout.completed_at !== undefined) patch.completed_at = workout.completed_at;
@@ -212,7 +213,8 @@ export function useWorkouts() {
       const { data, error } = await supabase.from('workouts').update(patch as import('@/integrations/supabase/types').TablesUpdate<'workouts'>).eq('id', workout.id).eq('user_id', user.id).select().single();
       if (error) throw error;
 
-      if (workout.workout_duration_minutes !== undefined) {
+      // The estimate depends on the length and, for a few kinds of session, on the name.
+      if (workout.workout_duration_minutes !== undefined || (workout.day_name !== undefined && validWorkoutMinutes(data.workout_duration_minutes))) {
         await syncWorkoutEnergy(supabase, { userId: user.id, workoutId: workout.id, initialWeightKg: preferences?.initial_weight_kg });
       } else if (workout.date !== undefined) {
         const { error: burnError } = await supabase.from('calorie_burns').update({ date: workout.date })
@@ -222,6 +224,7 @@ export function useWorkouts() {
       return data;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workout-details'] });
       queryClient.invalidateQueries({ queryKey: ['workouts'] });
       queryClient.invalidateQueries({ queryKey: ['calorie-history'] });
       queryClient.invalidateQueries({ queryKey: ['calorie-burns'] });

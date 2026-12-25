@@ -18,10 +18,8 @@ describe('getBodyPart', () => {
     expect(getBodyPart('dead hang (Set 2)')).toBe('Forearms');
   });
 
-  // Regression: CATEGORY_FALLBACK keys are lowercase ('push'/'pull'/'legs'/
-  // 'core'), but AddExerciseSheet's custom-exercise category picker is
-  // Title Case ('Push'/'Pull'/'Legs'/'Core'), so a custom exercise's
-  // category was silently never matching this fallback tier at all.
+  // Regression: CATEGORY_FALLBACK keys are lowercase ('push'/'pull'/'legs'/'core'),
+  // so a category in Title Case silently never matched this fallback tier.
   it('falls back to the category hint case-insensitively for an unrecognized name', () => {
     expect(getBodyPart('Totally Made Up Exercise Name', 'Push')).toBe('Chest');
     expect(getBodyPart('Totally Made Up Exercise Name', 'push')).toBe('Chest');

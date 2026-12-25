@@ -507,10 +507,7 @@ export function getBodyPart(name: string, fallbackCategory?: string): string {
   const cls = classify(name);
   if (cls) return cls.bodyPart;
 
-  // category fallback - lowercased, since real callers pass Title Case
-  // ('Push'/'Pull'/'Legs'/'Core' from AddExerciseSheet's custom-exercise
-  // category) and this table's keys are lowercase; the lookup was silently
-  // never matching before.
+  // Category fallback. Its keys are lowercase and callers may pass Title Case ('Push').
   const fallback = fallbackCategory && CATEGORY_FALLBACK[fallbackCategory.toLowerCase()];
   if (fallback) return fallback.bodyPart;
   return 'Other';

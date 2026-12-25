@@ -274,9 +274,7 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
       lift = { exercise: set.exercise, kind: liftKind(set.exercise), regions, sessions: [], sets: [] };
       byExercise.set(set.exercise, lift);
     }
-    // Some people type their own weight as the load of a bodyweight move. Nobody adds that much, so it is not counted twice.
-    const typedOwnWeight = (lift.kind === 'reps' || lift.kind === 'added') && set.weight > bodyweight * 0.6;
-    const logged = { day, weight: typedOwnWeight ? 0 : set.weight, reps: set.reps };
+    const logged = { day, weight: countedLoad(lift.kind, set.weight, bodyweight), reps: set.reps };
     lift.sets.push({ ...logged, workoutId: set.workoutId });
     const strength = setStrength(lift.kind, logged, bodyweight);
     if (strength <= 0) continue;
@@ -291,7 +289,7 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
   return [...byExercise.values()].sort((a, b) => b.sets.length - a.sets.length);
 }
 
-function liftKind(exercise: string): LiftKind {
+export function liftKind(exercise: string): LiftKind {
   if (/\bassisted\b/i.test(exercise)) return 'assisted';
   const type = sessionExerciseType(exercise);
   if (type === 'timed') return 'timed';
@@ -299,11 +297,15 @@ function liftKind(exercise: string): LiftKind {
   return type === 'weighted_bw' && !/cable|machine/i.test(exercise) ? 'added' : 'weight';
 }
 
+/** Some people type their own weight as the load of a bodyweight move. Nobody adds that much, so it is not counted twice. */
+export const countedLoad = (kind: LiftKind, weight: number, bodyweight: number) =>
+  ((kind === 'reps' || kind === 'added') && weight > bodyweight * 0.6 ? 0 : weight);
+
 /**
  * Estimated one-rep max of a set. Bodyweight moves count today's bodyweight on every date, so the figure follows reps
  * and added load rather than falling whenever the person gets lighter. Timed holds have no comparable strength.
  */
-function setStrength(kind: LiftKind, { weight, reps }: Pick<LoggedSet, 'weight' | 'reps'>, bodyweight: number): number {
+export function setStrength(kind: LiftKind, { weight, reps }: Pick<LoggedSet, 'weight' | 'reps'>, bodyweight: number): number {
   if (kind === 'timed') return 0;
   if (kind === 'weight') return estimateOneRepMax(weight, reps);
   return estimateOneRepMax(kind === 'assisted' ? bodyweight - weight : bodyweight + weight, reps);
