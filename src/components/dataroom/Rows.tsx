@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useKeptState } from '@/hooks/useReturn';
 import { formatNumber } from '@/lib/dataroom/format';
 import { cn } from '@/lib/utils';
 
@@ -56,6 +57,8 @@ export function OpenRow({ open, onToggle, children, ...text }: RowText & { open:
 }
 
 interface RowListProps<T> {
+  /** Unique on the page. A list that was opened further is still open when the person comes back from one of its rows. */
+  name: string;
   items: T[];
   keyOf: (item: T) => string;
   /** Rows shown at first. */
@@ -66,8 +69,8 @@ interface RowListProps<T> {
 const STEP = 20;
 
 /** A card of rows that starts short and grows on request. */
-export function RowList<T>({ items, keyOf, initial = 8, children }: RowListProps<T>) {
-  const [limit, setLimit] = useState(initial);
+export function RowList<T>({ name, items, keyOf, initial = 8, children }: RowListProps<T>) {
+  const [limit, setLimit] = useKeptState(`${name} rows`, initial);
   // Hiding one or two rows behind a button takes more room than showing them.
   const shown = items.length <= limit + 2 ? items : items.slice(0, limit);
   const left = items.length - shown.length;

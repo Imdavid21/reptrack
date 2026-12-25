@@ -91,7 +91,7 @@ describe('metric explorer', () => {
   const metric = (label: string, value: number | null): Metric => ({ label, value, unit: 'g', marks: WEEKS, chart: `${label} a day`, summary: `about ${label}` });
 
   it('puts the chosen number in the chart', () => {
-    render(<MetricExplorer days={DAYS} span={{ from: 0, to: 20 }} metrics={[metric('Protein', 160), metric('Fibre', null)]} />);
+    render(<MemoryRouter><MetricExplorer days={DAYS} span={{ from: 0, to: 20 }} metrics={[metric('Protein', 160), metric('Fibre', null)]} /></MemoryRouter>);
     expect(readout()).toBe('about Protein');
     fireEvent.click(screen.getByRole('button', { name: /Fibre/ }));
     expect(screen.getByRole('button', { name: /Fibre/ })).toHaveAttribute('aria-pressed', 'true');
@@ -102,7 +102,7 @@ describe('metric explorer', () => {
 
 describe('lists', () => {
   it('open in steps and close again', () => {
-    render(<MemoryRouter><RowList items={Array.from({ length: 40 }, (_, i) => i)} keyOf={String} initial={5}>{item => <Row title={`Row ${item}`} />}</RowList></MemoryRouter>);
+    render(<MemoryRouter><RowList name="rows" items={Array.from({ length: 40 }, (_, i) => i)} keyOf={String} initial={5}>{item => <Row title={`Row ${item}`} />}</RowList></MemoryRouter>);
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     fireEvent.click(screen.getByRole('button', { name: 'Show 20 more' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(25);

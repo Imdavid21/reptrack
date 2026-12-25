@@ -6,6 +6,7 @@ import { Disclosure } from '@/components/dataroom/Disclosure';
 import { MuscleDetail, MuscleGrid } from '@/components/dataroom/MuscleGrid';
 import { Segmented } from '@/components/dataroom/Segmented';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
+import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
 import { BODY_REGIONS, type BodyRegion } from '@/lib/avatar/bodyMesh';
 import type { BodyModel } from '@/lib/avatar/bodyShape';
 import { blendShapes, createShapeTrack } from '@/lib/avatar/shapeTrack';
@@ -56,8 +57,9 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
   /** Day index. From `last` to `last + 1` the body moves on to the goal. */
   const [position, setPosition] = useState(last);
   const [playing, setPlaying] = useState(false);
-  const [layer, setLayer] = useState<InkLayer>('week');
-  const [selected, setSelected] = useState<BodyRegion | null>(null);
+  const [layer, setLayer] = useKeptState<InkLayer>('layer', 'week');
+  const [selected, setSelected] = useKeptState<BodyRegion | null>('muscle', null);
+  useKeptPlace(true);
   useEffect(() => setPosition(last), [last]);
 
   const day = Math.min(last, position);

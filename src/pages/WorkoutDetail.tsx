@@ -8,6 +8,7 @@ import { Check, ChevronRight, Edit2, Loader2, Plus, Trash2, Undo2, X } from 'luc
 import { MainLayout } from '@/components/layout/MainLayout';
 import { useWorkoutDetails } from '@/hooks/useWorkoutDetails';
 import { useWorkouts } from '@/hooks/useWorkouts';
+import { useWayBack } from '@/hooks/useReturn';
 import { parseDateKey } from '@/lib/dateKey';
 import { Input } from '@/components/ui/input';
 import { AddExerciseSheet, NewSetRow } from '@/components/workout/AddExerciseSheet';
@@ -104,6 +105,7 @@ function deltaLabel(value: number, unit: string) {
 export default function WorkoutDetail() {
   const { workoutId = '' } = useParams<{ workoutId: string }>();
   const navigate = useNavigate();
+  const back = useWayBack('/app/dataroom/history');
   const [searchParams] = useSearchParams();
   const completedMode = searchParams.get('completed') === '1';
   const pendingMode = searchParams.get('pending') === '1';
@@ -201,7 +203,7 @@ export default function WorkoutDetail() {
 
 
   if (currentDetails.isLoading && !(pendingMode && completionSnapshot)) {
-    return <MainLayout showBack backTo="/app/progress"><div className="flex items-center justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-muted-foreground" /></div></MainLayout>;
+    return <MainLayout showBack backTo={back}><div className="flex items-center justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-muted-foreground" /></div></MainLayout>;
   }
 
   if (!workout && pendingMode && completionSnapshot) {
@@ -222,7 +224,7 @@ export default function WorkoutDetail() {
   }
 
   if (!workout) {
-    return <MainLayout showBack backTo="/app/progress"><div className="py-14 text-center"><p className="font-semibold">Workout not found.</p><button onClick={() => navigate('/app/progress/history')} className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4">Back to timeline</button></div></MainLayout>;
+    return <MainLayout showBack backTo={back}><div className="py-14 text-center"><p className="font-semibold">Workout not found.</p><button onClick={() => navigate('/app/progress/history')} className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4">Back to timeline</button></div></MainLayout>;
   }
 
   const handleStartEdit = (set: DetailSet) => setEditingSet({ id: set.id, weight: set.actual_weight || set.target_weight || '', reps: set.actual_reps || set.target_reps || '', completed: set.completed });
@@ -304,7 +306,7 @@ export default function WorkoutDetail() {
   const completedCount = workout.exercises.filter(set => set.completed).length;
   const duration = Math.round(Number((workout as typeof workout & { workout_duration_minutes?: number }).workout_duration_minutes || 0));
 
-  return <MainLayout showBack={!completedMode} backTo="/app/progress/history" hideNav={completedMode} wide>
+  return <MainLayout showBack={!completedMode} backTo={back} hideNav={completedMode} wide>
     <div className="mx-auto w-full min-w-0 max-w-[900px] pb-12">
       {completedMode ? (
         <section className="pt-4 pb-7 border-b border-border">

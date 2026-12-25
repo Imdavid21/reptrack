@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useKeptState } from '@/hooks/useReturn';
 import { formatNumber, withUnit } from '@/lib/dataroom/format';
 import type { Span } from '@/lib/dataroom/ranges';
 import { cn } from '@/lib/utils';
@@ -26,7 +27,7 @@ export interface Metric {
 
 /** The headline numbers of a page. Each one is also the switch that puts its history in the chart below. */
 export function MetricExplorer({ days, span, metrics }: { days: string[]; span: Span; metrics: Metric[] }) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useKeptState('metric', 0);
   const metric = metrics[selected] ?? metrics[0];
   const format = metric.format ?? formatNumber;
   const many = metrics.length > 4;

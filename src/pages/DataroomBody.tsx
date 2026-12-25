@@ -48,7 +48,7 @@ function BodySections({ timeline, span }: DataroomView) {
         <Measurements timeline={timeline} />
         {weighIns.length > 0 && (
           <Section title="Weigh-ins" link={{ to: '/app/dataroom/history', label: 'Edit in History' }}>
-            <RowList items={[...weighIns].reverse()} keyOf={item => String(item.day)} initial={5}>
+            <RowList name="weigh-ins" items={[...weighIns].reverse()} keyOf={item => String(item.day)} initial={5}>
               {item => <Row title={formatSpan(days, { from: item.day, to: item.day })} value={`${formatNumber(item.kg, 2)} kg`} />}
             </RowList>
           </Section>
