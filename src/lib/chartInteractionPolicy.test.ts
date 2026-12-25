@@ -11,13 +11,17 @@ const rechartsSurfaces = [
   'src/components/analytics/VolumeSankeyChart.tsx',
   'src/components/health/CalorieChart.tsx',
   'src/components/health/MacroChart.tsx',
-  'src/components/dataroom/DataRoomVisuals.tsx',
 ];
 
 describe('chart interaction policy', () => {
   it.each(rechartsSurfaces)('%s exposes chart values through a tooltip', path => {
     const source = readFileSync(resolve(path), 'utf8');
     expect(source).toContain('Tooltip');
+  });
+
+  it('lets every Dataroom chart be read by mouse, finger and keyboard', () => {
+    const source = readFileSync(resolve('src/components/dataroom/TimeChart.tsx'), 'utf8');
+    for (const handler of ['onPointerMove', 'onPointerDown', 'onKeyDown']) expect(source).toContain(`${handler}={`);
   });
 
   it('makes the custom bodyweight chart inspectable without tiny-point hunting', () => {
