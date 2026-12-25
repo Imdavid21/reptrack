@@ -1,13 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { fetchAllRows } from '@/lib/supabasePaging';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { Check, ChevronRight, Edit2, Loader2, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { useWorkoutDetails } from '@/hooks/useWorkoutDetails';
-import { useWorkouts } from '@/hooks/useWorkouts';
+import { usePreviousWorkout } from '@/hooks/usePreviousWorkout';
 import { useWayBack } from '@/hooks/useReturn';
 import { parseDateKey } from '@/lib/dateKey';
 import { Input } from '@/components/ui/input';
@@ -112,52 +109,8 @@ export default function WorkoutDetail() {
   const completionSnapshot = useMemo(() => workoutId ? readCompletionSnapshot(workoutId) : null, [workoutId]);
 
   const currentDetails = useWorkoutDetails(workoutId || null);
-  const { workouts } = useWorkouts();
   const workout = currentDetails.workout;
-
-  const previousId = useMemo(() => {
-    if (!workout) return null;
-    const currentTime = new Date((workout as typeof workout & { completed_at?: string; created_at?: string }).completed_at || workout.created_at).getTime();
-    const candidates = workouts.filter(candidate => {
-      if (candidate.id === workout.id || candidate.day_name.toLowerCase() !== workout.day_name.toLowerCase() || !candidate.completed_at) return false;
-      if ((candidate as typeof candidate & { is_skipped?: boolean }).is_skipped) return false;
-      return new Date(candidate.completed_at).getTime() < currentTime;
-    });
-    candidates.sort((a, b) => new Date(b.completed_at || b.created_at).getTime() - new Date(a.completed_at || a.created_at).getTime());
-    return candidates[0]?.id || null;
-  }, [workout, workouts]);
-
-  // Programme sessions are renamed over time, so a same-name match often does
-  // not exist. Fall back to the recent earlier workout sharing the most lifts.
-  const needsFallback = !!workout;
-  const fallbackQuery = useQuery({
-    queryKey: ['previous-by-overlap', workout?.id, previousId],
-    enabled: needsFallback,
-    queryFn: async () => {
-      if (!workout) return null;
-      const currentTime = new Date((workout as typeof workout & { completed_at?: string }).completed_at || workout.created_at).getTime();
-      const recent = workouts
-        .filter(c => c.id !== workout.id && c.completed_at && !(c as typeof c & { is_skipped?: boolean }).is_skipped && new Date(c.completed_at).getTime() < currentTime)
-        .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime())
-      if (!recent.length) return null;
-      const ids = recent.map(r => r.id);
-      const data = await fetchAllRows<{ workout_id: string; name: string }>((from, to) => supabase.from('exercises').select('workout_id, name').in('workout_id', ids).order('id').range(from, to));
-      const names = (list: { name: string }[]) => new Set(list.map(x => getCanonicalName(stripSetSuffix(x.name)).toLowerCase()));
-      const mine = names(workout.exercises as DetailSet[]);
-      let best: { id: string; score: number } | null = null;
-      for (const r of recent) {
-        const theirs = names(data.filter(d => d.workout_id === r.id));
-        let score = 0;
-        mine.forEach(n => { if (theirs.has(n)) score += 1; });
-        const sameName = r.day_name.toLowerCase() === workout.day_name.toLowerCase();
-        if (score < 1) continue;
-        const ranked = score + (sameName ? 0.5 : 0) // most recent wins ties (list is newest-first);
-        if (!best || ranked > best.score) best = { id: r.id, score: ranked };
-      }
-      return best?.id ?? null;
-    },
-  });
-  const previousDetails = useWorkoutDetails(fallbackQuery.data ?? (fallbackQuery.isLoading ? null : previousId));
+  const { previousWorkout, hasNoPrevious, previousFailed } = usePreviousWorkout(workout);
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
@@ -167,16 +120,16 @@ export default function WorkoutDetail() {
   const [deletedSet, setDeletedSet] = useState<DetailSet | null>(null);
 
   const grouped = useMemo(() => workout ? groupSets(workout.exercises as DetailSet[]) : {}, [workout]);
-  const previousGrouped = useMemo(() => previousDetails.workout ? groupSets(previousDetails.workout.exercises as DetailSet[]) : {}, [previousDetails.workout]);
+  const previousGrouped = useMemo(() => previousWorkout ? groupSets(previousWorkout.exercises as DetailSet[]) : {}, [previousWorkout]);
 
   const exerciseMatches = useMemo(() => matchWorkoutExercises(grouped, previousGrouped), [grouped, previousGrouped]);
 
   const comparison = useMemo(() => {
     if (!workout) return null;
     const currentSets = workout.exercises as DetailSet[];
-    const previousSets = previousDetails.workout?.exercises as DetailSet[] | undefined;
+    const previousSets = previousWorkout?.exercises as DetailSet[] | undefined;
     const currentDuration = Math.round(Number((workout as typeof workout & { workout_duration_minutes?: number }).workout_duration_minutes || 0));
-    const previousDuration = Math.round(Number((previousDetails.workout as typeof previousDetails.workout & { workout_duration_minutes?: number } | null)?.workout_duration_minutes || 0));
+    const previousDuration = Math.round(Number((previousWorkout as typeof previousWorkout & { workout_duration_minutes?: number } | null)?.workout_duration_minutes || 0));
     const currentVolume = volume(currentSets);
     const previousVolume = previousSets ? volume(previousSets) : 0;
     const wins = exerciseMatches.filter(match => {
@@ -195,7 +148,7 @@ export default function WorkoutDetail() {
       volumeChange: percentChange(currentVolume, previousVolume),
       wins,
     };
-  }, [workout, previousDetails.workout, exerciseMatches]);
+  }, [workout, previousWorkout, exerciseMatches]);
 
 
 
@@ -304,6 +257,10 @@ export default function WorkoutDetail() {
   };
 
   const completedCount = workout.exercises.filter(set => set.completed).length;
+  const missingReason = previousWorkout ? 'No matching exercise in the previous session.'
+    : hasNoPrevious ? 'No earlier workout has any of these exercises.'
+    : previousFailed ? 'Earlier workouts could not be loaded. Open this workout again to compare it.'
+    : 'Looking for an earlier workout to compare with.';
   const duration = Math.round(Number((workout as typeof workout & { workout_duration_minutes?: number }).workout_duration_minutes || 0));
 
   return <MainLayout showBack={!completedMode} backTo={back} hideNav={completedMode} wide>
@@ -330,8 +287,8 @@ export default function WorkoutDetail() {
       )}
 
 
-      {previousDetails.workout && comparison && <section className="py-5 border-b border-border" aria-label={`Comparison with previous ${workout.day_name}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold">Session comparison</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Previous: {format(parseDateKey(previousDetails.workout.date), 'MMM d, yyyy')} · Current: {format(parseDateKey(workout.date), 'MMM d, yyyy')}</p></div><Button variant="ghost" size="sm" onClick={() => navigate(`/app/dataroom/workout/${previousDetails.workout?.id}`)}>Previous workout<ChevronRight className="h-4 w-4" /></Button></div>
+      {previousWorkout && comparison && <section className="py-5 border-b border-border" aria-label={`Comparison with previous ${workout.day_name}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-lg font-semibold">Session comparison</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Previous: {format(parseDateKey(previousWorkout.date), 'MMM d, yyyy')} · Current: {format(parseDateKey(workout.date), 'MMM d, yyyy')}</p></div><Button variant="ghost" size="sm" onClick={() => navigate(`/app/dataroom/workout/${previousWorkout?.id}`)}>Previous workout<ChevronRight className="h-4 w-4" /></Button></div>
         <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
           <div><div className="type-caption">Duration</div><div className="text-sm font-semibold tabular-nums">{comparison.currentDuration || '—'} min</div>{comparison.currentDuration && comparison.previousDuration ? <div className="type-caption mt-0.5">{deltaLabel(comparison.currentDuration - comparison.previousDuration, 'min')}</div> : null}</div>
           <div><div className="type-caption">Sets</div><div className="text-sm font-semibold tabular-nums">{comparison.currentSets} vs {comparison.previousSets}</div></div>
@@ -361,7 +318,7 @@ export default function WorkoutDetail() {
               {isEditMode && !renamingGroup && <div className="flex gap-1"><button onClick={() => setRenamingGroup({ baseName: name, value: name })} className="h-10 w-10 rounded-xl text-muted-foreground hover:bg-muted flex items-center justify-center" aria-label={`Rename ${name}`}><Edit2 className="h-4 w-4"/></button><button onClick={() => setGroupToDelete(name)} className="h-10 w-10 rounded-xl text-destructive hover:bg-muted flex items-center justify-center" aria-label={`Delete ${name}`}><Trash2 className="h-4 w-4"/></button></div>}
             </div>
 
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{match.kind === 'new' ? 'No matching exercise in the previous session.' : match.kind === 'same' ? `Matched to ${match.previousName} in the previous session.` : match.kind === 'comparable' ? `Comparable variation: ${match.previousName} → ${name}.` : `Related movement: ${match.previousName} → ${name}. Different loading; shown for context, not a direct improvement.`}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{match.kind === 'new' ? missingReason : match.kind === 'same' ? `Matched to ${match.previousName} in the previous session.` : match.kind === 'comparable' ? `Comparable variation: ${match.previousName} → ${name}.` : `Related movement: ${match.previousName} → ${name}. Different loading; shown for context, not a direct improvement.`}</p>
             <div className="mt-4 min-w-0">
               <div className="w-full min-w-0">
                 <div className={cn('grid gap-2 pb-2 text-xs text-muted-foreground', isEditMode ? 'grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)_36px]' : 'grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)]')}><span>Set</span><span>Previous</span><span>Current</span>{isEditMode && <span />}</div>
@@ -386,7 +343,7 @@ export default function WorkoutDetail() {
           </section>;
         })}
 
-        {previousDetails.workout && Object.keys(previousGrouped).filter(name => !exerciseMatches.some(match => match.previousName === name)).length > 0 && <section className="py-5"><h2 className="text-sm font-semibold">Previous only</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Not performed in this session.</p><ul className="mt-3 space-y-2">{Object.entries(previousGrouped).filter(([name]) => !exerciseMatches.some(match => match.previousName === name)).map(([name, sets]) => <li key={name} className="flex flex-wrap justify-between gap-2 text-sm"><span className="min-w-0 break-words">{name}</span><span className="text-muted-foreground tabular-nums">{sets.filter(set => set.completed).length} sets · {bestLabel(bestSet(sets))}</span></li>)}</ul></section>}
+        {previousWorkout && Object.keys(previousGrouped).filter(name => !exerciseMatches.some(match => match.previousName === name)).length > 0 && <section className="py-5"><h2 className="text-sm font-semibold">Previous only</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Not performed in this session.</p><ul className="mt-3 space-y-2">{Object.entries(previousGrouped).filter(([name]) => !exerciseMatches.some(match => match.previousName === name)).map(([name, sets]) => <li key={name} className="flex flex-wrap justify-between gap-2 text-sm"><span className="min-w-0 break-words">{name}</span><span className="text-muted-foreground tabular-nums">{sets.filter(set => set.completed).length} sets · {bestLabel(bestSet(sets))}</span></li>)}</ul></section>}
 
         {!Object.keys(grouped).length && <div className="py-12 text-center text-sm text-muted-foreground">No exercise sets logged.</div>}
       </div>
