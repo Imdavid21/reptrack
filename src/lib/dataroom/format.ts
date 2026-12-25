@@ -29,6 +29,9 @@ export const sentenceCase = (name: string) => name.charAt(0) + name.slice(1).toL
 /** Starts a sentence, and leaves names inside it as they are. */
 export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Keeps words on one line, such as a date or a number and its unit. */
+export const together = (text: string) => text.replace(/ /g, '\u00a0');
+
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatNumber(count)} ${count === 1 ? one : many}`;
 
 /** "quads", "quads and calves", "quads, calves and glutes" */

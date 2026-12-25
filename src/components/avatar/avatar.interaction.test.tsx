@@ -62,8 +62,8 @@ describe('week tiles', () => {
   it('average the full days, and say so while there is none', () => {
     const meals = [{ date: day(57), calories: 1800, protein: 120 }, { date: day(58), calories: 2200, protein: 160 }, { date: day(60), calories: 300, protein: 10 }];
     const { unmount } = render(<MemoryRouter><WeekTiles timeline={build({ metrics: [weighIn(0, 80)], meals })} day={60} /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: /2,000 kcal a day/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /140 g protein a day/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2,000 kcal a\sday/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /140 g protein a\sday/ })).toBeInTheDocument();
     unmount();
     render(<MemoryRouter><WeekTiles timeline={build({ metrics: [weighIn(0, 80)], meals: meals.slice(2) })} day={60} /></MemoryRouter>);
     expect(screen.getAllByRole('button', { name: /Too little logged.*last logged Mar 22/ })).toHaveLength(2);

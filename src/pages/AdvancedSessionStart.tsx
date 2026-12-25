@@ -16,7 +16,7 @@ import type { WorkoutExercise } from '@/hooks/useWorkouts';
 import { PPL_PROGRAM, type SessionKey } from '@/lib/adaptivePpl';
 import { warmupAutopilot } from '@/lib/advanced/engine';
 import { liftKind } from '@/lib/avatar/timeline';
-import { formatMinutes, plural } from '@/lib/dataroom/format';
+import { formatMinutes, plural, together } from '@/lib/dataroom/format';
 import { exercisePath, formatSet } from '@/lib/dataroom/lifts';
 import { countSets, describePlanned, LENGTHS, minutesPerSet, nextLift, planOfLength, planSession, workingExercises, type Length } from '@/lib/dataroom/nextWorkout';
 import { localDateKey } from '@/lib/dateKey';
@@ -57,7 +57,7 @@ function Plan({ session }: { session: SessionKey }) {
   const warmups = new Map(timeline ? plan.flatMap(({ exercise: { name, phase, reps } }, i): [string, string][] => {
     if (phase !== 'primary' && phase !== 'compound') return [];
     const steps = warmupAutopilot(lifts[i].load, Number.parseInt(reps));
-    return steps.length ? [[name, steps.map(set => (set.weight ? formatSet(liftKind(name), set) : `${set.reps} easy reps`).replace(/ /g, '\u00a0')).join(', ')]] : [];
+    return steps.length ? [[name, steps.map(set => together(set.weight ? formatSet(liftKind(name), set) : `${set.reps} easy reps`)).join(', ')]] : [];
   }).slice(0, 2) : []);
 
   const start = () => {

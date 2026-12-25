@@ -15,7 +15,7 @@ import type { BodyModel } from '@/lib/avatar/bodyShape';
 import { blendShapes, createShapeTrack } from '@/lib/avatar/shapeTrack';
 import { DOMAINS, inkAt, liftsAt, loggedPerDay, middleGain, totalsAt, type BodyTimeline, type InkLayer } from '@/lib/avatar/timeline';
 import type { Goals } from '@/lib/dataroom/goals';
-import { formatChange, formatDay, formatFixed, formatFullDay, formatNumber, plural, sentenceCase } from '@/lib/dataroom/format';
+import { formatChange, formatDay, formatFixed, formatFullDay, formatNumber, plural, sentenceCase, together } from '@/lib/dataroom/format';
 import { BodyStage } from './BodyStage';
 import type { RingDays } from './bodyScene';
 import { LAYERS, readLayer } from './layers';
@@ -171,10 +171,10 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
             legend={ghostOpacity > 0.2 && <p className="metric-context pointer-events-none absolute bottom-3.5 left-0 flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-2 rounded-full border-[1.5px] border-foreground/80 bg-foreground/10" />{againstToday ? 'Today' : formatDay(days[firstWeighIn])}</p>}
             label={`3D figure of your body, ${dateLabel}: ${formatFixed(shownKg, 1)} kg, about ${Math.round(shownFat)}% body fat.`}
           >
-            <div className="absolute left-0 top-0 max-w-[8.5rem]">
+            <div className="absolute left-0 top-0">
               <p className="text-4xl font-bold leading-none tracking-tight tabular-nums">{formatFixed(shownKg, 1)} <span className="metric-unit">kg</span></p>
               <p className="metric-supporting mt-1.5">{dateLabel}</p>
-              <p className="metric-context mt-0.5">{describeChange(timeline, shownKg, date, towardGoal > 0.5)}</p>
+              <p className="metric-context mt-0.5 max-w-[7rem]">{describeChange(timeline, shownKg, date, towardGoal > 0.5)}</p>
             </div>
             {selected && reading ? (
               <div className="absolute right-0 top-0 max-w-[8.5rem] text-right">
@@ -238,9 +238,9 @@ function describeChange({ weight, days, goal, weighIns }: BodyTimeline, kg: numb
   if (atGoal && goal) return `${formatFixed(Math.abs(weight[weight.length - 1] - goal.weightKg), 1)} kg to go`;
   if (!weighIns.length) return 'No weigh-in yet';
   const first = weighIns[0].day;
-  if (date <= first) return date === first ? 'First weigh-in' : `First weigh-in on ${formatDay(days[first])}`;
+  if (date <= first) return date === first ? 'First weigh-in' : `First weigh-in ${together(`on ${formatDay(days[first])}`)}`;
   const change = kg - weight[first];
-  return `${Math.abs(change) < 0.05 ? 'Same' : `${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`} since ${formatDay(days[first])}`;
+  return `${Math.abs(change) < 0.05 ? 'Same' : together(`${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`)} ${together(`since ${formatDay(days[first])}`)}`;
 }
 
 /** Thin to thick, the way the lines run on the figure. */

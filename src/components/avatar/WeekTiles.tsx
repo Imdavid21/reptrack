@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MiniBars } from '@/components/dataroom/Bars';
 import { totalsAt, type BodyTimeline, type Domain, type RunningTotals } from '@/lib/avatar/timeline';
-import { formatDay, formatFixed, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
+import { formatDay, formatFixed, formatMinutes, formatNumber, plural, together } from '@/lib/dataroom/format';
 import { weekAt, type WeekSummary } from '@/lib/dataroom/week';
 
 const WEEKS = 12;
@@ -22,10 +22,10 @@ interface Tile {
 const TILES: Tile[] = [
   { path: 'training', domain: 'training', missing: 'No workouts', read: week => week.workouts, show: value => formatNumber(value), unit: 'workouts', total: totals => formatNumber(totals.workouts) },
   { path: 'activity', domain: 'activity', missing: 'No active time', read: week => week.activeMinutes, show: formatMinutes, unit: 'active', total: totals => `${formatNumber(totals.km)} km` },
-  { path: 'nutrition', domain: 'food', missing: 'No food', read: week => week.calories, show: value => formatNumber(value), unit: 'kcal a day', total: totals => plural(totals.records.food, 'food') },
-  { path: 'nutrition', domain: 'food', missing: 'No protein', read: week => week.protein, show: value => formatNumber(value), unit: 'g protein a day', total: totals => `${formatNumber(totals.proteinKg, 1)} kg` },
-  { path: 'nutrition', domain: 'water', missing: 'No water', read: week => week.litres, show: value => formatFixed(value, 1), unit: 'L water a day', total: totals => `${formatNumber(totals.litres)} L` },
-  { path: 'recovery', domain: 'sleep', missing: 'No sleep', read: week => week.sleepHours, show: value => formatFixed(value, 1), unit: 'h sleep a night', total: totals => plural(totals.records.sleep, 'night') },
+  { path: 'nutrition', domain: 'food', missing: 'No food', read: week => week.calories, show: value => formatNumber(value), unit: `kcal ${together('a day')}`, total: totals => plural(totals.records.food, 'food') },
+  { path: 'nutrition', domain: 'food', missing: 'No protein', read: week => week.protein, show: value => formatNumber(value), unit: `g protein ${together('a day')}`, total: totals => `${formatNumber(totals.proteinKg, 1)} kg` },
+  { path: 'nutrition', domain: 'water', missing: 'No water', read: week => week.litres, show: value => formatFixed(value, 1), unit: `L water ${together('a day')}`, total: totals => `${formatNumber(totals.litres)} L` },
+  { path: 'recovery', domain: 'sleep', missing: 'No sleep', read: week => week.sleepHours, show: value => formatFixed(value, 1), unit: `h sleep ${together('a night')}`, total: totals => plural(totals.records.sleep, 'night') },
 ];
 
 /** The week behind the figure, with the eleven before it for scale. */
@@ -34,7 +34,7 @@ export const WeekTiles = memo(function WeekTiles({ timeline, day }: { timeline: 
   const weeks = useMemo(() => Array.from({ length: WEEKS }, (_, i) => day - 7 * (WEEKS - 1 - i)).map(end => (end < 0 ? null : weekAt(timeline, end))), [timeline, day]);
   const totals = useMemo(() => totalsAt(timeline, day), [timeline, day]);
   const week = weeks[WEEKS - 1] as WeekSummary;
-  const since = formatDay(timeline.days[0]);
+  const since = together(`since ${formatDay(timeline.days[0])}`);
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
@@ -44,7 +44,7 @@ export const WeekTiles = memo(function WeekTiles({ timeline, day }: { timeline: 
         return (
           <button key={tile.unit} type="button" onClick={() => navigate(`/app/dataroom/${tile.path}`)} className="surface-card interactive-surface flex min-w-0 flex-col p-4 text-left">
             <span className="block text-xl font-bold leading-6 tracking-tight">{empty ? (hasEntry(timeline, tile.domain, day) ? 'Too little logged' : tile.missing) : <>{tile.show(value)} <span className="metric-unit">{tile.unit}</span></>}</span>
-            <span className="metric-context mt-1 block">{empty ? lastLogged(timeline, tile.domain, day) : `${tile.total(totals)} since ${since}`}</span>
+            <span className="metric-context mt-1 block">{empty ? lastLogged(timeline, tile.domain, day) : `${together(tile.total(totals))} ${since}`}</span>
             <MiniBars values={weeks.map(item => item && tile.read(item))} className="mt-auto h-9 pt-3" />
           </button>
         );
