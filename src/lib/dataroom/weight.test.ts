@@ -26,6 +26,12 @@ describe('weight change', () => {
     expect(weightChange(timeline, 90)).toBeNull();
     expect(weightChange(timeline, 3)).toBeNull();
   });
+
+  it('is unknown once weighing has stopped for more than a week', () => {
+    const timeline = weighed(60, () => 80), last = (day: number) => ({ ...timeline, weighIns: timeline.weighIns.filter(item => item.day <= day) });
+    expect(weightChange(last(52), 28)?.kg).toBeCloseTo(0);
+    expect(weightChange(last(51), 28)).toBeNull();
+  });
 });
 
 describe('weight outlook', () => {

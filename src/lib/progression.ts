@@ -44,7 +44,8 @@ function weightStepKg(name: string): number {
   return 2.5;
 }
 
-const fmt = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
+/** Two decimals where needed: 11.25 kg is a load, 11.3 kg is not. */
+const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export function suggestProgression(
   name: string,

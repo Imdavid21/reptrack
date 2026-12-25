@@ -2,7 +2,8 @@ import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MiniBars } from '@/components/dataroom/Bars';
 import { totalsAt, type BodyTimeline, type Domain, type RunningTotals } from '@/lib/avatar/timeline';
-import { formatDay, formatFixed, formatMinutes, formatNumber, plural, together } from '@/lib/dataroom/format';
+import { formatFixed, formatMinutes, formatNumber, plural, together } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { weekAt, type WeekSummary } from '@/lib/dataroom/week';
 
 const WEEKS = 12;
@@ -34,7 +35,7 @@ export const WeekTiles = memo(function WeekTiles({ timeline, day }: { timeline: 
   const weeks = useMemo(() => Array.from({ length: WEEKS }, (_, i) => day - 7 * (WEEKS - 1 - i)).map(end => (end < 0 ? null : weekAt(timeline, end))), [timeline, day]);
   const totals = useMemo(() => totalsAt(timeline, day), [timeline, day]);
   const week = weeks[WEEKS - 1] as WeekSummary;
-  const since = together(`since ${formatDay(timeline.days[0])}`);
+  const since = together(`since ${dayLabel(timeline.days, 0)}`);
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
@@ -58,6 +59,6 @@ const hasEntry = ({ domains }: BodyTimeline, domain: Domain, day: number) => dom
 
 function lastLogged(timeline: BodyTimeline, domain: Domain, day: number): string {
   const { counts } = timeline.domains[domain];
-  for (let i = day; i >= 0; i--) if (counts[i]) return `last logged ${formatDay(timeline.days[i])}`;
+  for (let i = day; i >= 0; i--) if (counts[i]) return `last logged ${dayLabel(timeline.days, i)}`;
   return 'nothing logged yet';
 }

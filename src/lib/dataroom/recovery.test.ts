@@ -91,8 +91,13 @@ describe('active time', () => {
 
 describe('last seven days', () => {
   it('are held against an average week of the four before', () => {
-    const timeline = timelineOf(35, { workouts: [...range(0, 27).filter(day => day % 7 < 4), 28, 30], walks: [0, 8, 15, 22, 29] });
-    expect(recentLoad(timeline)).toEqual({ week: { sets: 6, minutes: 150, restDays: 4 }, usual: { sets: 12, minutes: 270, restDays: 3 } });
+    const timeline = timelineOf(36, { workouts: [...range(0, 27).filter(day => day % 7 < 4), 28, 30], walks: [0, 8, 15, 22, 29] });
+    expect(recentLoad(timeline)).toEqual({ week: { sets: 6, minutes: 150, restDays: 5 }, usual: { sets: 12, minutes: 270, restDays: 3 } });
+  });
+
+  it('leave today out until something is logged', () => {
+    const load = recentLoad(timelineOf(36, { workouts: range(0, 34) }));
+    expect(load?.week).toEqual({ sets: 21, minutes: load?.usual.minutes, restDays: 0 });
   });
 
   it('need four earlier weeks of lifting', () => {

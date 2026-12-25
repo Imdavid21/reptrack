@@ -46,7 +46,8 @@ export function splitWeeks({ from, to }: Span): { weeks: number; newer: Span; ol
  */
 export function describeGrowth(values: ArrayLike<number>, span: Span, before: Span | null, period: string, since = firstEntry(values)): string | null {
   const now = weekly(values, span, since);
-  if (!now) return null;
+  // Today is not over. In a single week, an empty today would read as moving less.
+  if (!now || (spanDays(span) <= 7 && !values[span.to])) return null;
   if (before) {
     const earlier = weekly(values, before, since);
     const moved = earlier && spanDays(earlier.counted) >= spanDays(before) / 2 ? comparedWith(now.perWeek, earlier.perWeek, period) : null;

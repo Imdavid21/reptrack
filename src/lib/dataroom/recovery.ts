@@ -93,13 +93,14 @@ export function describeActiveGrowth({ trainingMinutes, domains }: BodyTimeline,
 
 export interface WeekLoad { sets: number; minutes: number; restDays: number }
 
-/** The last seven days and an average week of the four weeks before them, or null when lifting began within those or paused for all of them. */
+/** The last seven days, without today while nothing is logged on it, and an average week of the four weeks before them, or null when lifting began within those or paused for all of them. */
 export function recentLoad(timeline: BodyTimeline): { week: WeekLoad; usual: WeekLoad } | null {
-  const today = timeline.days.length - 1, before = { from: today - 34, to: today - 7 };
+  const today = timeline.days.length - 1, isActive = timeline.workoutCounts[today] || timeline.domains.activity.counts[today];
+  const to = isActive ? today : today - 1, before = { from: to - 34, to: to - 7 };
   if (!timeline.workouts.length || timeline.workouts[0].day > before.from || !sumIn(timeline.workoutCounts, before)) return null;
   const load = (span: Span): WeekLoad => {
     const minutes = activeMinutes(timeline, span);
     return { sets: weekly(timeline.domains.training.counts, span)?.perWeek ?? 0, minutes: minutes.lifting + minutes.other, restDays: restPerWeek(timeline, span) ?? 0 };
   };
-  return { week: load({ from: today - 6, to: today }), usual: load(before) };
+  return { week: load({ from: to - 6, to }), usual: load(before) };
 }

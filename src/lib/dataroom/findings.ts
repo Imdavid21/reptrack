@@ -78,7 +78,8 @@ const MOVED = 0.05;
 const ENOUGH_LIFTS = 5;
 
 function liftsMoving(timeline: BodyTimeline): Finding | null {
-  const span = lastDays(timeline, RESULT_DAYS);
+  // The days of the 3-month charts it links to.
+  const span = { from: splitRange(timeline.days.length, RESULT_DAYS)[0].from, to: timeline.days.length - 1 };
   // The timeline lists lifts by how much they were trained, so the first examples are the ones that matter most.
   const changes = timeline.lifts.flatMap(lift => {
     const change = liftChange(liftSessions(lift), span);

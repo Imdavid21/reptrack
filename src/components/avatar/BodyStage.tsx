@@ -115,10 +115,13 @@ export function BodyStage({ model, heightCm, shape, ghost, ghostOpacity, ink, ri
     if (scene && selected && Math.cos(yaw.current - FACING[selected]) < 0.25) turnTo(FACING[selected]);
   }, [scene, selected, turnTo]);
 
-  // A short turn on arrival, so it is clear at a glance that the figure can be turned.
+  // A short turn on arrival, so it is clear at a glance that the figure can be turned. It ends at the selected muscle.
+  const arriveAt = useRef(FRONT);
+  arriveAt.current = selected ? FACING[selected] : FRONT;
   useEffect(() => {
     if (!scene || reduceMotion) return;
-    run(1100, progress => setYaw(FRONT - 0.85 * (1 - easeOut(progress))));
+    const end = arriveAt.current;
+    run(1100, progress => setYaw(end - 0.85 * (1 - easeOut(progress))));
   }, [scene, reduceMotion, run, setYaw]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {

@@ -12,7 +12,8 @@ import { TrainingDays } from '@/components/dataroom/TrainingDays';
 import { useKeptState } from '@/hooks/useReturn';
 import type { BodyRegion } from '@/lib/avatar/bodyMesh';
 import { liftsAt, middleGain, setsInWindow } from '@/lib/avatar/timeline';
-import { formatChange, formatDay, formatFixed, formatMinutes, formatNumber, formatSigned, joinNames, plural, sentenceCase } from '@/lib/dataroom/format';
+import { formatChange, formatFixed, formatMinutes, formatNumber, formatSigned, joinNames, plural, sentenceCase } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { exercisePath, formatSet, workoutPath } from '@/lib/dataroom/lifts';
 import { comparedWith, formatSpan, spanDays, type Span } from '@/lib/dataroom/ranges';
 import { liftMoves, liftsFor, liftsIn, muscleWork, reachesTarget, setsOf, timeOf, weeksIn, weeksOf, within, workoutsIn, type MuscleWork, type TrainedLift, type TrainedWorkout } from '@/lib/dataroom/training';
@@ -99,14 +100,14 @@ function Headline({ timeline, goals, span, bars, byWeek, before, period, workout
         value: time.average,
         context: untimed(workouts) ?? (time.total ? `${formatMinutes(time.total)} in all` : undefined),
         marks: marksOf(bars, list => timeOf(list).average, list => untimed(list) ?? named(list)),
-        summary: opening(comparedWith(time.average, earlier && timeOf(earlier).average, period)) ?? (longest?.minutes ? `Longest: ${formatMinutes(longest.minutes)}, ${formatDay(days[longest.day])}` : ''),
+        summary: opening(comparedWith(time.average, earlier && timeOf(earlier).average, period)) ?? (longest?.minutes ? `Longest: ${formatMinutes(longest.minutes)}, ${dayLabel(days, longest.day)}` : ''),
       },
       {
         label: 'Strength', chart: 'Strength against the first 4 weeks of each lift', kind: 'line', unit: '%', format: percent,
         value: last?.value ?? null,
         context: "since each lift's start",
         marks: strength,
-        summary: last ? `Middle lift: ${first === last ? '' : `${percent(first.value)}% on ${formatDay(days[first.to])}, `}${percent(last.value)}% today` : 'Appears once a lift was trained for 4 weeks',
+        summary: last ? `Middle lift: ${first === last ? '' : `${percent(first.value)}% on ${dayLabel(days, first.to)}, `}${percent(last.value)}% today` : 'Appears once a lift was trained for 4 weeks',
       },
     ];
   }, [timeline, goals, span, bars, byWeek, before, period, workouts]);
@@ -159,7 +160,7 @@ function describeMuscles(work: MuscleWork[]): string {
 }
 
 function muscleFigures({ region, perWeek, fromLifts, days: trained, lastDay }: MuscleWork, { timeline, span, before, period }: DataroomView) {
-  const last = { value: lastDay === null ? 'None yet' : formatDay(timeline.days[lastDay]), context: 'last lift' };
+  const last = { value: lastDay === null ? 'None yet' : dayLabel(timeline.days, lastDay), context: 'last lift' };
   // Walks and rides make up most of what the legs get, which the total alone would hide.
   if (fromLifts < perWeek * 0.9) return [{ value: formatFixed(fromLifts, 1), context: 'a week from lifts' }, { value: formatFixed(perWeek - fromLifts, 1), context: 'a week from activities' }, last];
   return [
@@ -189,7 +190,7 @@ function Lifts({ days, lifts, rows }: { days: string[]; lifts: TrainedLift[]; ro
           <Row
             to={exercisePath(lift.exercise)}
             title={<span className="whitespace-normal">{lift.exercise}</span>}
-            detail={`${plural(sets, 'set')} | last ${formatDay(days[sessions[sessions.length - 1].day])}`}
+            detail={`${plural(sets, 'set')} | last ${dayLabel(days, sessions[sessions.length - 1].day)}`}
             graphic={change !== null && <span className="hidden w-16 shrink-0 sm:block"><Sparkline points={sessions.flatMap(({ day, score }) => (score ? [{ x: day, y: score }] : []))} /></span>}
             value={best.reps > 0 ? <span className="block sm:min-w-20">{formatSet(lift.kind, best)}</span> : undefined}
             valueDetail={change !== null && formatChange(change)}

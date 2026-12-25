@@ -147,6 +147,6 @@ export function nextLift(timeline: BodyTimeline, item: PlannedExercise): NextLif
   return {
     name, sets: inRange, load: next,
     goal: `${lift.kind === 'added' ? '+' : ''}${formatNumber(next, 2)} kg`,
-    reason: `${did}, ${next > weight ? `add ${formatNumber(next - weight, 1)} kg` : `aim for ${reps < low ? `at least ${low}` : high}`}`,
+    reason: `${did}, ${next > weight ? `add ${formatNumber(next - weight, 2)} kg` : `aim for ${reps < low ? `at least ${low}` : high}`}`,
   };
 }

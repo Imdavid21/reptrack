@@ -15,7 +15,7 @@ export function Chips<T extends string>({ label, options, isOn, onToggle, wrap =
   return (
     <div role="group" aria-label={label} className={cn('flex gap-2', wrap ? 'flex-wrap' : '-mx-4 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden')}>
       {options.map(option => (
-        <button key={option.value} type="button" aria-pressed={isOn(option.value)} onClick={() => onToggle(option.value)} className={cn('min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors', isOn(option.value) ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:text-foreground')}>{option.label}</button>
+        <button key={option.value} type="button" aria-pressed={isOn(option.value)} onClick={() => onToggle(option.value)} className={cn('min-h-11 lg:min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors', isOn(option.value) ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-muted-foreground hover:text-foreground')}>{option.label}</button>
       ))}
     </div>
   );

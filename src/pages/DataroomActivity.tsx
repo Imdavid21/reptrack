@@ -11,7 +11,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import type { LoggedActivity } from '@/lib/avatar/timeline';
 import { activityEnergy, activityName, byType, describeDistances, describeGrowth, describeSessions, describeSpeed, formatEstimate, readTimings, weekly, type Timing, type Weekly } from '@/lib/dataroom/activity';
-import { formatDay, formatMinutes, formatNumber, formatSigned, plural } from '@/lib/dataroom/format';
+import { formatFullDay, formatMinutes, formatNumber, formatSigned, plural } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { daysWith, formatSpan, spanDays, sumIn, type Span } from '@/lib/dataroom/ranges';
 import { fetchAllRows } from '@/lib/supabasePaging';
 
@@ -38,13 +39,13 @@ function ActivitySections({ timeline, span, bars, byWeek, before, period }: Data
       return {
         value: average && average.perWeek / size, context: average ? context(average) : undefined,
         marks: steps.map((step, i) => ({ ...step, value: sumIn(values, step) / size || null, note: describe(inSteps[i]) || undefined })),
-        summary: average ? describeGrowth(values, span, before, period) ?? `Active on ${active} of ${plural(spanDays(shown), 'day')}` : `Last activity ${formatDay(days[last])}`,
+        summary: average ? describeGrowth(values, span, before, period) ?? `Active on ${active} of ${plural(spanDays(shown), 'day')}` : `Last activity ${dayLabel(days, last)}`,
       };
     };
     const total = (show: (value: number) => string) => ({ total, counted }: Weekly) => {
-      if (spanDays(counted) < 7) return `since ${formatDay(days[counted.from])}`;
+      if (spanDays(counted) < 7) return `since ${dayLabel(days, counted.from)}`;
       if (spanDays(span) === 7) return `${show(total / 7)} a day`;
-      return `${show(total)} ${counted.from > span.from ? `since ${formatDay(days[counted.from])}` : period === 'year' ? 'in a year' : `in ${period}`}`;
+      return `${show(total)} ${counted.from > span.from ? `since ${dayLabel(days, counted.from)}` : period === 'year' ? 'in a year' : `in ${period}`}`;
     };
     const chart = byWeek ? 'by week' : 'by day';
     return [
@@ -85,7 +86,7 @@ function Types({ activities, steps, days, timings }: ListProps & { steps: Span[]
               <div className="space-y-2 px-4 pb-3">
                 {steps.length > 7 && course.filter(Boolean).length > 2 && <MiniBars className="h-8" values={course} />}
                 <p className="type-caption tabular-nums">
-                  {[`${km ? `Farthest ${kilometres(longest.km)}` : `Longest ${formatMinutes(longest.minutes)}`}, ${formatDay(days[longest.day])}`, speed !== null && `${describeSpeed(type, speed)} on average`].filter(Boolean).join(' | ')}
+                  {[`${km ? `Farthest ${kilometres(longest.km)}` : `Longest ${formatMinutes(longest.minutes)}`}, ${dayLabel(days, longest.day)}`, speed !== null && `${describeSpeed(type, speed)} on average`].filter(Boolean).join(' | ')}
                 </p>
               </div>
             </li>
@@ -133,7 +134,7 @@ function AnkleMobility() {
       <div className="surface-card divide-y divide-border">
         {sides.map(({ title, readings }) => {
           const start = readings[0], latest = readings[readings.length - 1];
-          return <Row key={title} title={title} detail={formatDay(latest.date)} value={`${formatNumber(latest.cm, 1)} cm`} valueDetail={readings.length > 1 ? `${formatSigned(latest.cm - start.cm, 1)} cm since ${formatDay(start.date)}` : 'measured once'} />;
+          return <Row key={title} title={title} detail={formatFullDay(latest.date)} value={`${formatNumber(latest.cm, 1)} cm`} valueDetail={readings.length > 1 ? `${formatSigned(latest.cm - start.cm, 1)} cm since ${formatFullDay(start.date)}` : 'measured once'} />;
         })}
       </div>
     </Section>

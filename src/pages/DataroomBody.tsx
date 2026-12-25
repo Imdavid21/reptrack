@@ -6,7 +6,8 @@ import { Row, RowList } from '@/components/dataroom/Rows';
 import { Columns, Section } from '@/components/dataroom/Section';
 import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
-import { formatDay, formatFixed, formatNumber, formatSigned, plural, withUnit } from '@/lib/dataroom/format';
+import { formatFixed, formatNumber, formatSigned, plural, withUnit } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { formatSpan } from '@/lib/dataroom/ranges';
 import { weightChange, weightOutlook, type WeightChange } from '@/lib/dataroom/weight';
 
@@ -16,7 +17,7 @@ function BodySections({ timeline, span }: DataroomView) {
 
   const metrics = useMemo<Metric[]>(() => {
     const inRange = weighIns.filter(item => item.day >= span.from && item.day <= span.to);
-    const since = (values: ArrayLike<number>, unit: string) => inRange.length > 1 && `${formatSigned(values[last] - values[inRange[0].day], 1)} ${unit} since ${formatDay(days[inRange[0].day])}`;
+    const since = (values: ArrayLike<number>, unit: string) => inRange.length > 1 && `${formatSigned(values[last] - values[inRange[0].day], 1)} ${unit} since ${dayLabel(days, inRange[0].day)}`;
     const measured = new Map(checkins.flatMap(checkin => (checkin.bodyFatPercent === null ? [] : [[checkin.day, checkin.bodyFatPercent]])));
     const fatDays = [...new Set([...inRange.map(item => item.day), ...[...measured.keys()].filter(day => day >= span.from)])].sort((a, b) => a - b);
     return [
@@ -67,7 +68,7 @@ function Pace({ timeline }: { timeline: BodyTimeline }) {
     { title: 'Last 4 weeks', change: weightChange(timeline, 28) },
     { title: 'Last 3 months', change: weightChange(timeline, 90) },
     { title: 'Last 6 months', change: weightChange(timeline, 180) },
-    { title: `Since ${formatDay(days[first])}`, change: weightChange(timeline, last - first) },
+    { title: `Since ${dayLabel(days, first)}`, change: weightChange(timeline, last - first) },
   ].filter((item): item is { title: string; change: WeightChange } => item.change !== null);
   if (!windows.length) return null;
   const outlook = windows.find(item => item.change.days === 90) ?? windows[windows.length - 1];
@@ -101,8 +102,8 @@ function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline
     const found = checkins.flatMap(checkin => { const value = read(checkin); return value ? [{ day: checkin.day, value }] : []; });
     const latest = found.at(-1);
     return latest && {
-      value: withUnit(formatNumber(latest.value, 1), unit), date: formatDay(days[latest.day]),
-      change: found.length > 1 ? `${formatSigned(latest.value - found[0].value, digits)} ${unit === '%' ? 'points' : unit} since ${formatDay(days[found[0].day])}` : 'measured once',
+      value: withUnit(formatNumber(latest.value, 1), unit), date: dayLabel(days, latest.day),
+      change: found.length > 1 ? `${formatSigned(latest.value - found[0].value, digits)} ${unit === '%' ? 'points' : unit} since ${dayLabel(days, found[0].day)}` : 'measured once',
     };
   };
   const rows = [
@@ -117,7 +118,7 @@ function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline
           {rows.map(({ label, reading }) => reading && <Row key={label} title={label} detail={reading.date} value={reading.value} valueDetail={reading.change} />)}
         </div>
       )}
-      {inches.length > 0 && <p className="type-caption mt-3 text-pretty">{inches.map(checkin => formatDay(days[checkin.day])).join(' and ')}: the saved sizes only fit a body in inches, so they are shown converted to centimetres.</p>}
+      {inches.length > 0 && <p className="type-caption mt-3 text-pretty">{inches.map(checkin => dayLabel(days, checkin.day)).join(' and ')}: the saved sizes only fit a body in inches, so they are shown converted to centimetres.</p>}
       <MeasurementsSheet open={isMeasuring} onOpenChange={setIsMeasuring} />
     </Section>
   );

@@ -300,7 +300,8 @@ export class BodyScene {
     this.lost = false;
     this.createResources();
     if (this.shape) this.setShape(this.shape);
-    if (this.ghostShape) this.setGhost(this.ghostShape, this.ghostOpacity);
+    // Not setGhost, which skips a shape it has drawn before.
+    if (this.ghostShape) this.writeSkin(this.ghost, this.ghostShape);
     this.requestRender();
   };
 

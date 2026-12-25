@@ -13,7 +13,8 @@ import { useCalorieYear } from '@/hooks/useCalorieHistory';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import type { BodyTimeline, Nutrient } from '@/lib/avatar/timeline';
 import { averageOf, caloriesByWeekday, energyBalance, FULL_DAY_KCAL, fullDays, recordedPart, trackOf, weekPattern, type EnergyBalance } from '@/lib/dataroom/energy';
-import { capitalise, formatDay, formatFixed, formatNumber, formatSigned, joinNames, plural } from '@/lib/dataroom/format';
+import { capitalise, formatFixed, formatNumber, formatSigned, joinNames, plural } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { LIMITS } from '@/lib/dataroom/goals';
 import { comparedWith, daysWith, spanDays, sumIn, type Span } from '@/lib/dataroom/ranges';
 import { KCAL_PER_KG_BODY_MASS } from '@/lib/energyEngineV3';
@@ -164,7 +165,7 @@ function Balance({ timeline, goals, span, energy }: DataroomView & { energy: Ene
         {weight && (
           <div className="surface-card divide-y divide-border">
             <Row title="Weight change by the log" detail={`${weight.days} days of ${formatSigned(difference, 0)}, ${formatNumber(KCAL_PER_KG_BODY_MASS)} kcal per kg`} value={`${formatSigned(weight.paperKg, 1)} kg`} />
-            <Row title="Weight change on the scale" detail={`${formatDay(timeline.days[balance.span.from])} to ${formatDay(timeline.days[balance.span.to])}, 7-day average`} value={`${formatSigned(weight.scaleKg, 1)} kg`} />
+            <Row title="Weight change on the scale" detail={`${dayLabel(timeline.days, balance.span.from)} to ${dayLabel(timeline.days, balance.span.to)}, 7-day average`} value={`${formatSigned(weight.scaleKg, 1)} kg`} />
           </div>
         )}
         <p className="type-supporting text-pretty">{describeBalance(balance)}</p>

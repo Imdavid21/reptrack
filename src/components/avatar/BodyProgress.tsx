@@ -15,7 +15,8 @@ import type { BodyModel } from '@/lib/avatar/bodyShape';
 import { blendShapes, createShapeTrack } from '@/lib/avatar/shapeTrack';
 import { DOMAINS, inkAt, liftsAt, loggedPerDay, middleGain, totalsAt, type BodyTimeline, type InkLayer } from '@/lib/avatar/timeline';
 import type { Goals } from '@/lib/dataroom/goals';
-import { formatChange, formatDay, formatFixed, formatFullDay, formatNumber, plural, sentenceCase, together } from '@/lib/dataroom/format';
+import { formatChange, formatFixed, formatFullDay, formatNumber, plural, sentenceCase, together } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { BodyStage } from './BodyStage';
 import type { RingDays } from './bodyScene';
 import { LAYERS, readLayer } from './layers';
@@ -168,7 +169,7 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
           <BodyStageOrNote
             model={model} heightCm={heightCm} shape={shape} ghost={ghost} ghostOpacity={ghostOpacity} ink={ink} ring={ring} day={day}
             selected={selected} onSelect={setSelected}
-            legend={ghostOpacity > 0.2 && <p className="metric-context pointer-events-none absolute bottom-3.5 left-0 flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-2 rounded-full border-[1.5px] border-foreground/80 bg-foreground/10" />{againstToday ? 'Today' : formatDay(days[firstWeighIn])}</p>}
+            legend={ghostOpacity > 0.2 && <p className="metric-context pointer-events-none absolute bottom-3.5 left-0 flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-2 rounded-full border-[1.5px] border-foreground/80 bg-foreground/10" />{againstToday ? 'Today' : dayLabel(days, firstWeighIn)}</p>}
             label={`3D figure of your body, ${dateLabel}: ${formatFixed(shownKg, 1)} kg, about ${Math.round(shownFat)}% body fat.`}
           >
             <div className="absolute left-0 top-0">
@@ -192,7 +193,7 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
           </BodyStageOrNote>
 
           <div className="mt-2 flex items-start gap-2">
-            <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play from the start'} className="mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+            <button type="button" onClick={togglePlay} aria-label={playing ? 'Pause' : position >= last ? 'Play from the start' : 'Play from this day'} className="mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
               {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 translate-x-px fill-current" />}
             </button>
             <TimeScrubber timeline={timeline} position={position} onScrub={scrub} onJump={jump} />
@@ -207,7 +208,7 @@ function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: G
           {muscles}
 
           <section aria-labelledby="week-title" className="pt-5">
-            <h2 id="week-title" className="mb-3 text-xl font-bold">{listDate === last ? 'Last 7 days' : `7 days to ${formatDay(days[listDate])}`}</h2>
+            <h2 id="week-title" className="mb-3 text-xl font-bold">{listDate === last ? 'Last 7 days' : `7 days to ${dayLabel(days, listDate)}`}</h2>
             <WeekTiles timeline={timeline} day={listDate} />
           </section>
         </section>
@@ -238,9 +239,9 @@ function describeChange({ weight, days, goal, weighIns }: BodyTimeline, kg: numb
   if (atGoal && goal) return `${formatFixed(Math.abs(weight[weight.length - 1] - goal.weightKg), 1)} kg to go`;
   if (!weighIns.length) return 'No weigh-in yet';
   const first = weighIns[0].day;
-  if (date <= first) return date === first ? 'First weigh-in' : `First weigh-in ${together(`on ${formatDay(days[first])}`)}`;
+  if (date <= first) return date === first ? 'First weigh-in' : `First weigh-in ${together(`on ${dayLabel(days, first)}`)}`;
   const change = kg - weight[first];
-  return `${Math.abs(change) < 0.05 ? 'Same' : together(`${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`)} ${together(`since ${formatDay(days[first])}`)}`;
+  return `${Math.abs(change) < 0.05 ? 'Same' : together(`${change < 0 ? '−' : '+'}${formatFixed(Math.abs(change), 1)} kg`)} ${together(`since ${dayLabel(days, first)}`)}`;
 }
 
 /** Thin to thick, the way the lines run on the figure. */
@@ -270,12 +271,12 @@ function HowItIsDrawn({ timeline }: { timeline: BodyTimeline }) {
   const tapes = checkins.filter(checkin => Object.values(checkin.girths).some(Boolean));
   const inches = checkins.filter(checkin => checkin.convertedFromInches);
   const items = [
-    ['Measured', `Height, ${plural(weighIns.length, 'weigh-in')}${tapes.length ? ` and ${plural(tapes.length, 'tape check-in')} (${tapes.map(checkin => formatDay(days[checkin.day])).join(', ')}), marked with circles on the curve` : ''}. The figure's volume matches your weight, and a tape around it reads your check-ins.`],
+    ['Measured', `Height, ${plural(weighIns.length, 'weigh-in')}${tapes.length ? ` and ${plural(tapes.length, 'tape check-in')} (${tapes.map(checkin => dayLabel(days, checkin.day)).join(', ')}), marked with circles on the curve` : ''}. The figure's volume matches your weight, and a tape around it reads your check-ins.`],
     ['Estimated', `Body fat${bodyFatIsMeasured ? ' away from the days you logged it' : ', from height, weight and age'}, and tape sizes on every other day. A quarter of each weight change is taken to be lean tissue.${goal ? ' The goal body uses the same rule.' : ''} New measurements make the shape more accurate.`],
     ['Lines', 'Each set counts once, split between the muscles the lift mainly trains. Walking, riding, running and boxing count towards the muscles they use. Strength is the middle change in estimated one-rep max.'],
     ['Floor ring', 'One tick per day for the last year. The more kinds of things you logged that day, the longer the tick.'],
     ['Not yours', 'Face, hands and overall proportions come from a generic model.'],
-    ...(inches.length ? [['Read as inches', `${inches.map(checkin => `${formatDay(days[checkin.day])} was saved with a waist of ${formatNumber((checkin.girths.waist ?? 0) / 2.54, 1)} cm, so its tape sizes are treated as inches`).join('. ')}. The saved entry is unchanged.`]] : []),
+    ...(inches.length ? [['Read as inches', `${inches.map(checkin => `${dayLabel(days, checkin.day)} was saved with a waist of ${formatNumber((checkin.girths.waist ?? 0) / 2.54, 1)} cm, so its tape sizes are treated as inches`).join('. ')}. The saved entry is unchanged.`]] : []),
   ];
   return (
     <Disclosure title="How the figure is drawn">

@@ -7,10 +7,13 @@ export interface WeightChange {
   perWeek: number;
 }
 
-/** Change of the seven-day average over the last `days` days, or null when weighing had not started by then. */
+/** Weight is carried forward from the last weigh-in. After more days than this without one, it says nothing about a pace. */
+const STALE_DAYS = 7;
+
+/** Change of the seven-day average over the last `days` days, or null when weighing had not started by then or has stopped since. */
 export function weightChange({ weight, weighIns }: BodyTimeline, days: number): WeightChange | null {
   const last = weight.length - 1, start = last - days;
-  if (days < 7 || !weighIns.length || start < weighIns[0].day) return null;
+  if (days < 7 || !weighIns.length || start < weighIns[0].day || last - weighIns[weighIns.length - 1].day > STALE_DAYS) return null;
   const kg = weight[last] - weight[start];
   return { days, kg, perWeek: kg / days * 7 };
 }

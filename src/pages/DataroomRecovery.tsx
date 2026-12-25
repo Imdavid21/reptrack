@@ -6,7 +6,8 @@ import { Row } from '@/components/dataroom/Rows';
 import { Columns, Section } from '@/components/dataroom/Section';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
 import { describeDifference } from '@/lib/dataroom/activity';
-import { formatDay, formatFixed, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
+import { formatFixed, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { daysWith, domainPerDay, formatSpan, spanDays, sumIn } from '@/lib/dataroom/ranges';
 import { activeMinutes, dayKinds, describeActiveGrowth, describeRestChange, lastRestDay, loggedNights, longestRun, nightsByLength, recentLoad, restPerWeek } from '@/lib/dataroom/recovery';
 
@@ -99,7 +100,7 @@ function Rest({ timeline, span }: Pick<DataroomView, 'timeline' | 'span'>) {
           <BarList label="Days by what was logged" bars={[['Lifting', kinds.lifting], ['Only other activity', kinds.active], ['Neither', kinds.rest]].map(([label, count]) => ({ label: String(label), value: Number(count), text: String(count) }))} />
         </div>
         {run && spanDays(run) > 1 && <Row title="Most days of lifting in a row" detail={formatSpan(days, run)} value={plural(spanDays(run), 'day')} />}
-        {run && last !== null && <Row title="Last day without lifting" detail={last === today - 1 ? 'yesterday' : `${today - last} days ago`} value={formatDay(days[last])} />}
+        {run && last !== null && <Row title="Last day without lifting" detail={last === today - 1 ? 'yesterday' : `${today - last} days ago`} value={dayLabel(days, last)} />}
       </div>
     </Section>
   );

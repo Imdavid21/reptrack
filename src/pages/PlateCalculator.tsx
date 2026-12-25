@@ -8,7 +8,8 @@ import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import { useKeptState } from '@/hooks/useReturn';
 import { describeGym, formatPlates, gymInUse, nearestLoads, STANDARD_BAR, STANDARD_PLATES, usesStraightBar, type BarLoad } from '@/lib/advanced/plates';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
-import { formatDay, formatNumber, plural } from '@/lib/dataroom/format';
+import { formatNumber, plural } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { liftSessions } from '@/lib/dataroom/lifts';
 import { readNumber } from '@/lib/physique';
 import { LabError, LabPage } from './GymProfiles';
@@ -112,7 +113,7 @@ function BarbellLifts({ timeline, bar, sizes, onChoose }: LoadProps & { timeline
       <RowList name="barbell lifts" items={loaded} keyOf={({ exercise }) => exercise}>
         {({ exercise, day, weight, reps }) => {
           const { below, above } = nearestLoads(weight, bar, sizes);
-          return <Row title={exercise} detail={`${formatDay(timeline.days[day])} | ${below.total === above.total ? `${formatPlates(below.plates)} on each side` : 'not possible with these plates'}`} value={kg(weight)} valueDetail={plural(reps, 'rep')} onClick={() => onChoose(weight)} />;
+          return <Row title={exercise} detail={`${dayLabel(timeline.days, day)} | ${below.total === above.total ? `${formatPlates(below.plates)} on each side` : 'not possible with these plates'}`} value={kg(weight)} valueDetail={plural(reps, 'rep')} onClick={() => onChoose(weight)} />;
         }}
       </RowList>
     </Section>

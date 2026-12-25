@@ -6,7 +6,8 @@ import { Disclosure } from '@/components/dataroom/Disclosure';
 import { Columns, Section } from '@/components/dataroom/Section';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
 import { FULL_DAY_KCAL } from '@/lib/dataroom/energy';
-import { formatDay, formatNumber, joinNames, plural } from '@/lib/dataroom/format';
+import { formatNumber, joinNames, plural } from '@/lib/dataroom/format';
+import { dayLabel } from '@/lib/dataroom/records';
 import { BELIEVABLE, comparableDays, findPatterns, MATTERS, type Need, type Pattern, type Verdict } from '@/lib/dataroom/patterns';
 
 const USUAL = ' 0% is your usual for the same lift.';
@@ -19,7 +20,7 @@ function PatternSections({ timeline, goals }: DataroomView) {
   return (
     <Columns>
       <div className="space-y-10">
-        <Section title="What goes together" note={`${patterns.length} comparisons in everything logged since ${formatDay(timeline.days[0])}. Things that go together need not cause each other.`}>
+        <Section title="What goes together" note={`${patterns.length} comparisons in everything logged since ${dayLabel(timeline.days, 0)}. Things that go together need not cause each other.`}>
           <div className="surface-card">{clear.length ? <Links patterns={clear} /> : <NothingClear same={same.length} waiting={waiting.length} />}</div>
         </Section>
         {same.length > 0 && (
