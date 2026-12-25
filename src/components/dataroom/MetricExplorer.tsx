@@ -15,6 +15,8 @@ export interface Metric {
   unit?: string;
   /** The number without its unit. */
   format?: (value: number) => string;
+  /** A value on the scale of the chart, when the number is written in another way than the scale. */
+  tick?: (value: number) => string;
   /** The line below, such as "goal 2,000". */
   context?: string;
   goal?: number | null;
@@ -57,7 +59,7 @@ export function MetricExplorer({ days, span, metrics }: { days: string[]; span: 
         })}
       </div>
       <div className="mt-5 lg:mt-1">
-        <TimeChart label={metric.chart} days={days} span={span} marks={metric.marks} kind={metric.kind} dots={metric.dots} goal={metric.goal} show={value => withUnit(format(value), metric.unit)} summary={metric.summary} />
+        <TimeChart label={metric.chart} days={days} span={span} marks={metric.marks} kind={metric.kind} dots={metric.dots} goal={metric.goal} show={value => withUnit(format(value), metric.unit)} tick={metric.tick} summary={metric.summary} />
       </div>
     </div>
   );

@@ -34,7 +34,10 @@ interface TimeChartProps {
   className?: string;
 }
 
+const plain = (value: number) => formatNumber(value, 2);
 const TOP = 8, LABELS = 22;
+/** Closer than this to the goal, a number on the scale would run into the goal's own. */
+const LABEL_ROOM = 14;
 /** A goal far outside the values would flatten them, so it is left to the text. */
 const GOAL_REACH = { bars: 2.5, line: 0.6 };
 
@@ -42,7 +45,7 @@ const GOAL_REACH = { bars: 2.5, line: 0.6 };
  * One series over time. Point, tap, drag or use the arrow keys to read any value in the line above the plot, which a
  * finger never covers.
  */
-export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal, show, tick = value => formatNumber(value, 2), summary, className = 'h-52 lg:h-72' }: TimeChartProps) {
+export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal, show, tick = plain, summary, className = 'h-52 lg:h-72' }: TimeChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(box);
   const readout = useId();
@@ -61,10 +64,12 @@ export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal,
   const plot = useMemo(() => {
     const values = [...marks.flatMap(mark => mark.value ?? []), ...(dots ?? []).map(dot => dot.value)];
     if (!values.length || !width) return null;
-    const top = Math.max(...values), bottom = kind === 'bars' ? 0 : Math.min(...values);
+    // Bars that are all zero still need room above them.
+    const top = Math.max(...values) || Number(kind === 'bars'), bottom = kind === 'bars' ? 0 : Math.min(...values);
     const reach = kind === 'bars' ? top * GOAL_REACH.bars : (top - bottom || 1) * GOAL_REACH.line;
     const goalFits = goal != null && (kind === 'bars' ? goal <= reach : goal >= bottom - reach && goal <= top + reach);
-    const ticks = niceTicks(goalFits ? Math.min(bottom, goal) : bottom, goalFits ? Math.max(top, goal) : top, height > 180 ? 4 : 3);
+    const reached = goalFits ? [...values, goal] : values;
+    const ticks = niceTicks(goalFits ? Math.min(bottom, goal) : bottom, goalFits ? Math.max(top, goal) : top, height > 180 ? 4 : 3, reached.every(Number.isInteger));
     const low = ticks[0], high = ticks[ticks.length - 1];
     const from = span?.from ?? marks[0].from, to = span?.to ?? marks[marks.length - 1].to;
     const axis = Math.max(...[...ticks, ...(goalFits ? [goal] : [])].map(value => tick(value).length)) * 6.6 + 10;
@@ -125,7 +130,7 @@ export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal,
             {plot.ticks.map(value => (
               <g key={value}>
                 <line x1={0} x2={plot.right} y1={plot.y(value)} y2={plot.y(value)} stroke="hsl(var(--border))" strokeOpacity={value === plot.ticks[0] ? 1 : 0.6} />
-                {(plot.goal === null || Math.abs(plot.y(value) - plot.y(plot.goal)) > 11) && <text x={width} y={plot.y(value) + 4} textAnchor="end" fontSize={11} className="fill-muted-foreground tabular-nums">{tick(value)}</text>}
+                {(plot.goal === null || Math.abs(plot.y(value) - plot.y(plot.goal)) >= LABEL_ROOM) && <text x={width} y={plot.y(value) + 4} textAnchor="end" fontSize={11} className="fill-muted-foreground tabular-nums">{tick(value)}</text>}
               </g>
             ))}
             {plot.labels.map(item => (

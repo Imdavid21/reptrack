@@ -57,7 +57,7 @@ function ActivitySections({ timeline, span, bars, byWeek, before, period }: Data
     };
     const chart = byWeek ? 'by week' : 'by day';
     return [
-      { label: 'Time a week', chart: `Hours of activity, ${chart}`, format: value => formatMinutes(value * 60), ...metric(activity.amounts, 60, total(formatMinutes)) },
+      { label: 'Time a week', chart: `Hours of activity, ${chart}`, format: value => formatMinutes(value * 60), tick: value => `${formatNumber(value, 1)} h`, ...metric(activity.amounts, 60, total(formatMinutes)) },
       { label: 'Distance a week', chart: `Kilometres, ${chart}`, unit: 'km', format: value => formatNumber(value, 1), ...metric(distanceKm, 1, total(value => `${formatNumber(value, value < 10 ? 1 : 0)} km`), describeDistances) },
       { label: 'Sessions a week', chart: `Sessions, ${chart}`, format: value => formatNumber(value, 1), ...metric(activity.counts, 1, ({ counted }) => `on ${active} of ${plural(spanDays(counted), 'day')}`) },
       { label: 'Energy a week', chart: `Estimated energy, ${chart}`, unit: 'kcal', ...metric(activityEnergy(timeline), 1, () => 'estimate') },

@@ -11,6 +11,13 @@ describe('niceTicks', () => {
     expect(niceTicks(0, 0.9)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 
+  it('counts in whole steps', () => {
+    expect(niceTicks(0, 1, 4, true)).toEqual([0, 1]);
+    expect(niceTicks(0, 3, 4, true)).toEqual([0, 1, 2, 3]);
+    expect(niceTicks(0, 9, 4, true)).toEqual([0, 5, 10]);
+    expect(niceTicks(0, 90, 4, true)).toEqual([0, 25, 50, 75, 100]);
+  });
+
   it('still gives a scale when every value is the same', () => {
     const ticks = niceTicks(70, 70);
     expect(ticks[0]).toBeLessThan(70);

@@ -3,12 +3,12 @@ import { format } from 'date-fns';
 import { parseDateKey } from '@/lib/dateKey';
 import type { Span } from './ranges';
 
-/** Round numbers that cover `low` to `high` in two to five steps, first and last included. */
-export function niceTicks(low: number, high: number, most = 4): number[] {
-  if (!(high > low)) return niceTicks(low - 1, high + 1, most);
+/** Round numbers that cover `low` to `high` in up to five steps, first and last included. Things that are counted take whole steps. */
+export function niceTicks(low: number, high: number, most = 4, whole = false): number[] {
+  if (!(high > low)) return niceTicks(low - 1, high + 1, most, whole);
   const rough = (high - low) / most;
   const unit = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map(factor => factor * unit).find(size => size >= rough * 0.999) as number;
+  const step = [1, 2, 2.5, 5, 10].map(factor => factor * unit).find(size => size >= rough * 0.999 && (!whole || Number.isInteger(size))) as number;
   const ticks: number[] = [];
   const first = Math.floor(low / step + 1e-9), last = Math.ceil(high / step - 1e-9);
   for (let i = first; i <= last; i++) ticks.push(Number((i * step).toPrecision(12)));

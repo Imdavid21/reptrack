@@ -81,6 +81,20 @@ describe('time chart', () => {
     expect(chart({ goal: 20000 }).container.querySelector('[stroke-dasharray]')).toBeNull();
   });
 
+  const scale = (container: HTMLElement) => [...container.querySelectorAll('text[text-anchor="end"]')].map(text => text.textContent);
+
+  it('counts in whole numbers, and hides a number that would run into the goal', () => {
+    const daily = (values: number[]) => values.map((value, day) => ({ from: day, to: day, value }));
+    expect(scale(chart({ marks: daily([1, 0, 1, 1]) }).container).slice(0, 2)).toEqual(['0', '1']);
+    expect(scale(chart({ marks: daily([6.5, 7.2, 9.1]), goal: 8 }).container)).not.toContain('7.5');
+  });
+
+  it('keeps bars that are all zero on the ground', () => {
+    const { container } = chart({ marks: [{ from: 0, to: 0, value: 0 }, { from: 1, to: 1, value: 0 }] });
+    expect(scale(container).slice(0, 2)).toEqual(['0', '1']);
+    expect(container.querySelector('path')?.getAttribute('d')).toMatch(/^M\S+ 178V178/);
+  });
+
   it('says so when the range is empty', () => {
     chart({ marks: WEEKS.map(({ from, to }) => ({ from, to, value: null })) });
     expect(screen.getByText('Nothing logged in this range.')).toBeInTheDocument();
