@@ -1,0 +1,30 @@
+import { format } from 'date-fns';
+import { parseDateKey } from '@/lib/dateKey';
+
+/** "Dec 24" */
+export const formatDay = (key: string) => format(parseDateKey(key), 'MMM d');
+/** "Dec 24, 2026" */
+export const formatFullDay = (key: string) => format(parseDateKey(key), 'MMM d, yyyy');
+
+/** Grouped number with at most `digits` decimals; trailing zeros are dropped. */
+export const formatNumber = (value: number, digits = 0) => value.toLocaleString(undefined, { maximumFractionDigits: digits });
+/** Grouped number with exactly `digits` decimals, for figures that update in place. */
+export const formatFixed = (value: number, digits: number) => value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** "+38%", "−4%", "0%" from a fraction. */
+export function formatChange(fraction: number): string {
+  const percent = Math.round(fraction * 100);
+  return `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%`;
+}
+
+/** "45 min", "12 h 53 m" */
+export function formatMinutes(minutes: number): string {
+  const total = Math.round(minutes);
+  if (total < 60) return `${total} min`;
+  return total % 60 ? `${formatNumber(Math.floor(total / 60))} h ${total % 60} m` : `${formatNumber(total / 60)} h`;
+}
+
+/** "Upper Chest" to "Upper chest" */
+export const sentenceCase = (name: string) => name.charAt(0) + name.slice(1).toLowerCase();
+
+export const plural = (count: number, one: string, many = `${one}s`) => `${formatNumber(count)} ${count === 1 ? one : many}`;

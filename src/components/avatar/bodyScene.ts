@@ -13,6 +13,9 @@ const REGION_COUNT = BODY_REGIONS.length;
 const SHORTS = REGION_COUNT; // field index after the muscles
 const FIELD_SLOTS = 5; // vec4 attributes: 17 muscles, the shorts, two spare
 const SLICE_CM = 1.5;
+const OUTLINE_PX = 1.1;
+const COVERED = 4; // stencil value of the body; the comparison counts up from there
+const TAP_REACH = 0.4; // about 4 cm: a tap this close to a muscle selects it
 
 /** Days around the ring. */
 export const RING_DAYS = 365;
@@ -126,21 +129,35 @@ void main() {
   color = vec4(mix(body, drawn, clamp(line, 0.0, 1.0)), 1.0);
 }`;
 
+/**
+ * The comparison body. It knows where the drawn body's surface is, so it only shows where the two really differ:
+ * otherwise head, hands and feet would get an outline as well.
+ */
+const GHOST_VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 normal;
+layout(location = 2) in vec3 other;
+uniform mat4 uView;
+uniform mat4 uProjection;
+uniform float uRise;
+uniform vec2 uGrow;
+out float vGap;
+void main() {
+  vGap = abs(dot(position + vec3(0.0, uRise, 0.0) - other, normal));
+  vec2 outward = (mat3(uView) * normal).xy;
+  gl_Position = uProjection * uView * vec4(position, 1.0);
+  gl_Position.xy += outward / max(0.2, length(outward)) * uGrow * gl_Position.w;
+}`;
+
 const GHOST_FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec3 uInkColor;
-uniform float uSlices;
-uniform float uHair;
 uniform float uOpacity;
-in vec3 vNormal;
-in vec3 vToEye;
-in float vHeight;
+in float vGap;
 out vec4 color;
 void main() {
-  float facing = abs(dot(normalize(vNormal), normalize(vToEye)));
-  float slice = vHeight * uSlices, slicePixel = max(1e-5, fwidth(slice));
-  float line = 1.0 - smoothstep(0.0, slicePixel * uHair * 2.0, abs(fract(slice) - 0.5) * 2.0);
-  float alpha = uOpacity * (pow(1.0 - facing, 2.4) * 0.42 + line * smoothstep(0.75, 0.15, facing) * 0.55);
+  float alpha = uOpacity * smoothstep(0.02, 0.05, vGap);
   color = vec4(uInkColor * alpha, alpha);
 }`;
 
@@ -264,7 +281,7 @@ export class BodyScene {
   private lost = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, model: BodyModel) {
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, stencil: true, powerPreference: 'low-power' });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.model = model;
@@ -319,7 +336,7 @@ export class BodyScene {
     const { cage, surface } = this.model;
     this.programs = {
       body: createProgram(gl, BODY_VERTEX, BODY_FRAGMENT),
-      ghost: createProgram(gl, BODY_VERTEX, GHOST_FRAGMENT),
+      ghost: createProgram(gl, GHOST_VERTEX, GHOST_FRAGMENT),
       ring: createProgram(gl, RING_VERTEX, RING_FRAGMENT),
     };
 
@@ -343,8 +360,13 @@ export class BodyScene {
       return { vertexArray, position, normal, positions: new Float32Array(surface.count * 3), normals: new Float32Array(surface.count * 3), lift: 0 };
     };
 
-    this.ghost = createSkin();
     this.body = createSkin();
+    this.ghost = createSkin();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.body.position);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindVertexArray(this.body.vertexArray);
     const attribute = (location: number, data: ArrayBufferView, size: number, type: number) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -404,7 +426,7 @@ export class BodyScene {
     this.writeSkin(this.body, shape);
   }
 
-  /** A second body drawn as faint contour lines around the first. */
+  /** A second body, outlined around the first wherever the two differ. */
   setGhost(shape: ShapeParams | null, opacity = 1) {
     if (shape && shape !== this.ghostShape) this.writeSkin(this.ghost, shape);
     this.ghostShape = shape;
@@ -500,7 +522,7 @@ export class BodyScene {
     const back = (v: number[]) => [0, 1, 2].map(k => view[k * 4] * v[0] + view[k * 4 + 1] * v[1] + view[k * 4 + 2] * v[2]);
     const hit = castRay(back([-view[12], -view[13], -view[14]]), back(ray), this.body.positions, this.model.surface.triangles);
     if (!hit) return null;
-    let best = 0, found: BodyRegion | null = null;
+    let best = -TAP_REACH, found: BodyRegion | null = null;
     BODY_REGIONS.forEach((region, r) => {
       const value = hit.reduce((sum, [vertex, share]) => sum + this.fields[r][vertex] * share, 0);
       if (value > best) { best = value; found = region; }
@@ -521,7 +543,7 @@ export class BodyScene {
     const count = this.model.surface.triangles.length;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
     const activate = ({ program, uniforms }: Program, view: Float32Array) => {
       gl.useProgram(program);
@@ -555,19 +577,31 @@ export class BodyScene {
     gl.uniform1f(body.uDark, theme.dark ? 1 : 0);
     gl.uniform1f(body.uSlices, this.slices);
     gl.uniform3fv(body.uPaper, theme.paper);
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.ALWAYS, COVERED, 0xff);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     gl.bindVertexArray(this.body.vertexArray);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 
     if (this.ghostShape && this.ghostOpacity > 0) {
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
       const ghost = activate(programs.ghost, this.viewMatrix(this.yaw, this.ghost.lift));
-      gl.uniform1f(ghost.uSlices, this.slices / 2);
-      gl.uniform1f(ghost.uOpacity, this.ghostOpacity);
+      gl.uniform1f(ghost.uRise, this.ghost.lift - this.body.lift);
       gl.bindVertexArray(this.ghost.vertexArray);
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
-      gl.depthMask(true);
+      gl.enable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      // Every pass counts up where it draws, so limbs in front of each other are only tinted once.
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+      const pass = (opacity: number, grow: number, value: number, mask: number) => {
+        gl.stencilFunc(gl.EQUAL, value, mask);
+        gl.uniform1f(ghost.uOpacity, opacity * this.ghostOpacity);
+        gl.uniform2f(ghost.uGrow, grow * 2 / this.width, grow * 2 / this.height);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+      };
+      pass(0.13, 0, 0, 0xff); // the space between the two bodies
+      pass(0, 0, COVERED, 0xff); // where the comparison lies behind the body: only counted
+      pass(0.85, OUTLINE_PX, 0, 1); // its silhouette, over the body too where that has grown
     }
+    gl.disable(gl.STENCIL_TEST);
     gl.bindVertexArray(null);
   }
 

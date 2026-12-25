@@ -280,36 +280,45 @@ export function setsInWindow(timeline: BodyTimeline, region: BodyRegion, day: nu
   return timeline.muscleTotals[end * size + r] - timeline.muscleTotals[Math.max(0, end - span) * size + r];
 }
 
-export interface LiftGain { exercise: string; from: number; to: number; gain: number; sets: number }
-
 /** Strength of a lift by `day` against its own first four weeks, or null while there is nothing to compare. */
-export function liftGain(lift: LiftTrack, day: number): LiftGain | null {
+export function liftGain(lift: LiftTrack, day: number): number | null {
   const start = lift.sessions[0]?.day;
   if (start === undefined || day < start + BASELINE_DAYS) return null;
   const best = (from: number, to: number) => lift.sessions.reduce((top, session) => (session.day >= from && session.day <= to ? Math.max(top, session.strength) : top), 0);
   const latest = lift.sessions.reduce((last, session) => (session.day <= day ? session.day : last), start);
   if (latest < start + BASELINE_DAYS) return null;
-  const from = best(start, start + BASELINE_DAYS - 1);
   // A lift that has been dropped keeps the strength it had when it was last trained.
-  const to = best(Math.max(start + BASELINE_DAYS, latest - CURRENT_DAYS + 1), latest);
-  return { exercise: lift.exercise, from, to, gain: to / from - 1, sets: lift.setDays.filter(setDay => setDay <= day).length };
+  return best(Math.max(start + BASELINE_DAYS, latest - CURRENT_DAYS + 1), latest) / best(start, start + BASELINE_DAYS - 1) - 1;
+}
+
+export interface RegionLift {
+  exercise: string;
+  sets: number;
+  /** Hard sets this lift gave the region. */
+  credit: number;
+  gain: number | null;
+}
+
+/** Lifts that trained a region up to `day`, the largest contributor first. Without a region, every lift. */
+export function liftsAt(timeline: BodyTimeline, day: number, region?: BodyRegion): RegionLift[] {
+  const lifts: RegionLift[] = [];
+  for (const lift of timeline.lifts) {
+    const share = region ? lift.regions.find(item => item.region === region)?.fraction : 1;
+    const sets = share ? lift.setDays.filter(setDay => setDay <= day).length : 0;
+    if (share && sets) lifts.push({ exercise: lift.exercise, sets, credit: sets * share, gain: liftGain(lift, day) });
+  }
+  return lifts.sort((a, b) => b.credit - a.credit);
 }
 
 /**
- * Strength gain of a region: the middle one of the lifts that train it, counting each by the sets it gave the region.
- * A middle value is used because switching equipment can make a single lift jump by several hundred percent.
+ * Strength gain of a set of lifts: the middle one, counting each by its credited sets. A middle value is used because
+ * switching equipment can make a single lift jump by several hundred percent.
  */
-export function strengthGain(timeline: BodyTimeline, region: BodyRegion, day: number): { gain: number | null; lifts: LiftGain[] } {
-  const lifts: (LiftGain & { credit: number })[] = [];
-  for (const lift of timeline.lifts) {
-    const share = lift.regions.find(item => item.region === region)?.fraction;
-    const change = share ? liftGain(lift, day) : null;
-    if (share && change) lifts.push({ ...change, credit: change.sets * share });
-  }
-  const half = lifts.reduce((sum, lift) => sum + lift.credit, 0) / 2;
+export function middleGain(lifts: RegionLift[]): number | null {
+  const compared = lifts.filter((lift): lift is RegionLift & { gain: number } => lift.gain !== null).sort((a, b) => a.gain - b.gain);
+  const half = compared.reduce((sum, lift) => sum + lift.credit, 0) / 2;
   let passed = 0;
-  const middle = [...lifts].sort((a, b) => a.gain - b.gain).find(lift => (passed += lift.credit) >= half);
-  return { gain: middle?.gain ?? null, lifts: lifts.sort((a, b) => b.credit - a.credit) };
+  return compared.find(lift => (passed += lift.credit) >= half)?.gain ?? null;
 }
 
 /** Line weight per region, 0 to 1, in `BODY_REGIONS` order. */
@@ -317,7 +326,7 @@ export function inkAt(timeline: BodyTimeline, layer: InkLayer, day: number): num
   const weeks = Math.max(1, timeline.days.length / 7);
   return BODY_REGIONS.map(region => {
     const target = LANDMARKS[region].mav;
-    if (layer === 'strength') return clamp((strengthGain(timeline, region, day).gain ?? 0) / FULL_STRENGTH_GAIN, 0, 1);
+    if (layer === 'strength') return clamp((middleGain(liftsAt(timeline, day, region)) ?? 0) / FULL_STRENGTH_GAIN, 0, 1);
     if (layer === 'total') return clamp(setsInWindow(timeline, region, day, timeline.days.length) / (target * weeks), 0, 1);
     return clamp(setsInWindow(timeline, region, day) / target, 0, 1);
   });
@@ -329,51 +338,94 @@ export function loggedPerDay(timeline: BodyTimeline): Uint8Array {
   return Uint8Array.from(timeline.days, (_, day) => Math.round(everyday.filter(domain => timeline.domains[domain].counts[day] > 0).length / everyday.length * 255));
 }
 
-export interface TimelineSummary {
-  weightKg: number;
-  bodyFatPercent: number;
-  /** The seven days ending on the date. Averages cover logged days only, and are null when there are none. */
-  week: { workouts: number; sets: number; activeMinutes: number | null; km: number; calories: number | null; protein: number | null; litres: number | null; sleepHours: number | null };
-  /** Everything since the first log. */
-  total: { workouts: number; activeMinutes: number; km: number; loggedDays: number; records: Record<Domain, number> };
+/** Seven days of logging. Averages cover logged days only and are null when there are none; totals of nothing are 0. */
+export interface WeekSummary {
+  workouts: number;
+  sets: number;
+  activeMinutes: number;
+  km: number;
+  calories: number | null;
+  protein: number | null;
+  litres: number | null;
+  sleepHours: number | null;
 }
 
-export function summaryAt(timeline: BodyTimeline, day: number): TimelineSummary {
-  const end = clamp(Math.round(day), 0, timeline.days.length - 1);
+const sumDays = (values: ArrayLike<number>, from: number, to: number) => {
+  let total = 0;
+  for (let day = Math.max(0, from); day <= to; day++) total += values[day];
+  return total;
+};
+
+/** The seven days ending on `day`. */
+export function weekAt(timeline: BodyTimeline, day: number): WeekSummary {
   const { domains } = timeline;
-  const sum = (values: ArrayLike<number>, from: number) => {
-    let total = 0;
-    for (let i = Math.max(0, from); i <= end; i++) total += values[i];
-    return total;
-  };
+  const from = day - 6;
   const perLoggedDay = (amounts: Float32Array, domain: Domain) => {
     let logged = 0;
-    for (let i = Math.max(0, end - 6); i <= end; i++) if (domains[domain].counts[i]) logged++;
-    return logged ? sum(amounts, end - 6) / logged : null;
+    for (let i = Math.max(0, from); i <= day; i++) if (domains[domain].counts[i]) logged++;
+    return logged ? sumDays(amounts, from, day) / logged : null;
   };
-  const activeMinutes = (from: number) => Math.round(sum(domains.activity.amounts, from) + sum(timeline.trainingMinutes, from));
-  let loggedDays = 0;
-  for (let i = 0; i <= end; i++) if (DOMAINS.some(domain => domains[domain].counts[i])) loggedDays++;
-
   return {
-    weightKg: timeline.weight[end],
-    bodyFatPercent: timeline.bodyFat[end],
-    week: {
-      workouts: sum(timeline.workoutCounts, end - 6),
-      sets: sum(domains.training.counts, end - 6),
-      activeMinutes: activeMinutes(end - 6) || null,
-      km: sum(timeline.distanceKm, end - 6),
-      calories: perLoggedDay(domains.food.amounts, 'food'),
-      protein: perLoggedDay(timeline.protein, 'food'),
-      litres: perLoggedDay(domains.water.amounts, 'water'),
-      sleepHours: perLoggedDay(domains.sleep.amounts, 'sleep'),
-    },
-    total: {
-      workouts: sum(timeline.workoutCounts, 0),
-      activeMinutes: activeMinutes(0),
-      km: sum(timeline.distanceKm, 0),
-      loggedDays,
-      records: Object.fromEntries(DOMAINS.map(domain => [domain, sum(domains[domain].counts, 0)])) as Record<Domain, number>,
-    },
+    workouts: sumDays(timeline.workoutCounts, from, day),
+    sets: sumDays(domains.training.counts, from, day),
+    activeMinutes: Math.round(sumDays(domains.activity.amounts, from, day) + sumDays(timeline.trainingMinutes, from, day)),
+    km: sumDays(timeline.distanceKm, from, day),
+    calories: perLoggedDay(domains.food.amounts, 'food'),
+    protein: perLoggedDay(timeline.protein, 'food'),
+    litres: perLoggedDay(domains.water.amounts, 'water'),
+    sleepHours: perLoggedDay(domains.sleep.amounts, 'sleep'),
   };
+}
+
+export interface RunningTotals {
+  workouts: number;
+  activeMinutes: number;
+  km: number;
+  proteinKg: number;
+  litres: number;
+  loggedDays: number;
+  records: Record<Domain, number>;
+}
+
+/** Everything from the first log up to and including `day`. */
+export function totalsAt(timeline: BodyTimeline, day: number): RunningTotals {
+  const { domains } = timeline;
+  let loggedDays = 0;
+  for (let i = 0; i <= day; i++) if (DOMAINS.some(domain => domains[domain].counts[i])) loggedDays++;
+  return {
+    workouts: sumDays(timeline.workoutCounts, 0, day),
+    activeMinutes: Math.round(sumDays(domains.activity.amounts, 0, day) + sumDays(timeline.trainingMinutes, 0, day)),
+    km: sumDays(timeline.distanceKm, 0, day),
+    proteinKg: sumDays(timeline.protein, 0, day) / 1000,
+    litres: sumDays(domains.water.amounts, 0, day),
+    loggedDays,
+    records: Object.fromEntries(DOMAINS.map(domain => [domain, sumDays(domains[domain].counts, 0, day)])) as Record<Domain, number>,
+  };
+}
+
+export interface LoggedMonth {
+  /** First day of the month, as a date key. */
+  start: string;
+  /** Days of the month inside the timeline. */
+  days: number;
+  loggedDays: Record<Domain, number>;
+  records: Record<Domain, number>;
+}
+
+/** How much was logged each month, oldest first. */
+export function loggedMonths(timeline: BodyTimeline): LoggedMonth[] {
+  const months: LoggedMonth[] = [];
+  const none = () => Object.fromEntries(DOMAINS.map(domain => [domain, 0])) as Record<Domain, number>;
+  timeline.days.forEach((key, day) => {
+    const start = `${key.slice(0, 7)}-01`;
+    if (months.at(-1)?.start !== start) months.push({ start, days: 0, loggedDays: none(), records: none() });
+    const month = months[months.length - 1];
+    month.days++;
+    for (const domain of DOMAINS) {
+      const count = timeline.domains[domain].counts[day];
+      month.records[domain] += count;
+      if (count) month.loggedDays[domain]++;
+    }
+  });
+  return months;
 }

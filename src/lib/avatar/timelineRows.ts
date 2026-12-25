@@ -13,7 +13,7 @@ export interface TimelineRows {
   metrics: ({ date: string; bodyweight: number | null; sleep_hours: number | null } & Extras)[];
   /** Per-workout habits, the way the app stored energy, pull-ups, supplements and water before daily logs. */
   habits: ({ workout_id: string; water_intake: number | null } & Extras)[];
-  checkins: ({ checkin_date: string; bodyweight: number | null; body_fat_percentage: number | null } & TapeReadings)[];
+  checkins: ({ checkin_date: string; body_fat_percentage: number | null } & TapeReadings)[];
   workouts: { id: string; date: string; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
   exercises: { workout_id: string; name: string; actual_weight: Loose; actual_reps: Loose }[];
   /** Sets logged by an earlier version of the app. Sessions that were not copied to `exercises` exist only here. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANDMARKS } from '@/lib/muscleInsights';
 import { BODY_REGIONS } from './bodyMesh';
-import { buildBodyTimeline, inkAt, liftGain, loggedPerDay, setsInWindow, strengthGain, summaryAt, type BodyTimeline, type TimelineInput } from './timeline';
+import { buildBodyTimeline, inkAt, liftGain, liftsAt, loggedMonths, loggedPerDay, middleGain, setsInWindow, totalsAt, weekAt, type BodyTimeline, type TimelineInput } from './timeline';
 import { toTimelineInput, type TimelineRows } from './timelineRows';
 
 const day = (offset: number) => new Date(Date.UTC(2030, 0, 1 + offset)).toISOString().slice(0, 10);
@@ -48,9 +48,15 @@ describe('timeline', () => {
 
   it('leaves averages empty when nothing was logged that week', () => {
     const timeline = build({ meals: [{ date: day(0), calories: 900, protein: 40 }, { date: day(0), calories: 1100, protein: 60 }, { date: day(3), calories: 1000, protein: 50 }] });
-    expect(summaryAt(timeline, 3).week).toMatchObject({ calories: 1500, protein: 75, litres: null, sleepHours: null, activeMinutes: null });
-    expect(summaryAt(timeline, 40).week.calories).toBeNull();
-    expect(summaryAt(timeline, 40).total).toMatchObject({ loggedDays: 2, records: { food: 3, water: 0 } });
+    expect(weekAt(timeline, 3)).toMatchObject({ calories: 1500, protein: 75, litres: null, sleepHours: null, activeMinutes: 0 });
+    expect(weekAt(timeline, 40).calories).toBeNull();
+    expect(totalsAt(timeline, 40)).toMatchObject({ loggedDays: 2, records: { food: 3, water: 0 } });
+  });
+
+  it('sums up each month, including the ones cut short', () => {
+    const months = loggedMonths(build({ metrics: [weighIn(20, 80), weighIn(40, 79)], meals: [40, 40, 41].map(offset => ({ date: day(offset), calories: 500, protein: 20 })) }, 45));
+    expect(months.map(month => [month.start, month.days])).toEqual([['2030-01-01', 11], ['2030-02-01', 15]]);
+    expect(months[1]).toMatchObject({ loggedDays: { weight: 1, food: 2, water: 0 }, records: { weight: 1, food: 3 } });
   });
 
   it('counts a day as fully logged only when every everyday domain has an entry', () => {
@@ -79,23 +85,26 @@ describe('muscle ink', () => {
     expect(setsInWindow(build({ activities: [{ date: day(0), type: 'walking', minutes: 60, km: 5 }] }), 'Calves', 0)).toBeCloseTo(2);
   });
 
+  const latGain = (timeline: BodyTimeline, on: number) => middleGain(liftsAt(timeline, on, 'Lats'));
+
   it('compares strength with the first four weeks of each lift', () => {
-    const timeline = build({ sets: [...sets(0, 3, 50), ...sets(20, 3, 60), ...sets(27, 3, 55)] });
-    expect(strengthGain(timeline, 'Lats', 27).gain).toBeNull();
-    const later = build({ sets: [...sets(0, 3, 50), ...sets(20, 3, 60), ...sets(40, 3, 75)] });
-    expect(strengthGain(later, 'Lats', 40).gain).toBeCloseTo(0.25);
+    expect(latGain(build({ sets: [...sets(0, 3, 50), ...sets(20, 3, 60), ...sets(27, 3, 55)] }), 27)).toBeNull();
+    const timeline = build({ sets: [...sets(0, 3, 50), ...sets(20, 3, 60), ...sets(40, 3, 75)] });
+    expect(latGain(timeline, 40)).toBeCloseTo(0.25);
     // A lift that is dropped keeps its last known strength.
-    expect(strengthGain(later, 'Lats', 100).gain).toBeCloseTo(0.25);
+    expect(latGain(timeline, 100)).toBeCloseTo(0.25);
   });
 
   it('is not carried away by one lift that changed equipment', () => {
     const steady = [...sets(0, 6, 50), ...sets(40, 6, 60)], jump = [...sets(0, 2, 5, 'Seated Cable Row'), ...sets(40, 2, 50, 'Seated Cable Row')];
-    expect(strengthGain(build({ sets: [...steady, ...jump] }), 'Lats', 40).gain).toBeCloseTo(0.2);
+    const timeline = build({ sets: [...steady, ...jump] });
+    expect(latGain(timeline, 40)).toBeCloseTo(0.2);
+    expect(liftsAt(timeline, 40, 'Lats').map(lift => [lift.exercise, lift.sets])).toEqual([['Lat Pulldown', 12], ['Seated Cable Row', 4]]);
   });
 
   it('does not count a typed bodyweight as added load', () => {
     const timeline = build({ metrics: [weighIn(0, 80)], sets: [...sets(0, 1, 80, 'Push-ups'), ...sets(40, 1, 0, 'Push-ups')] });
-    expect(liftGain(timeline.lifts[0], 40)?.gain).toBeCloseTo(0);
+    expect(liftGain(timeline.lifts[0], 40)).toBeCloseTo(0);
   });
 });
 

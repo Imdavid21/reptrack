@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['favicon.png'],
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,woff,woff2,bin}'],
         runtimeCaching: [
           {
             // Mutable per-user Supabase rows must never fall back to stale
