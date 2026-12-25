@@ -40,7 +40,7 @@ export function useBodyTimeline() {
     queryFn: async () => {
       const [sessions, habits] = await Promise.all([
         fetchAllRows<TimelineRows['workouts'][number]>((from, to) => supabase.from('workouts')
-          .select('id,date,day_name,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
+          .select('id,date,started_at,day_name,is_skipped,workout_duration_minutes,post_difficulty,post_satisfaction').eq('user_id', userId).order('id').range(from, to)),
         fetchAllRows<TimelineRows['habits'][number]>((from, to) => supabase.from('habits')
           .select('workout_id,energy_level,pullups,supplements,water_intake,workouts!inner(user_id)').eq('workouts.user_id', userId).order('id').range(from, to)),
       ]);
@@ -53,9 +53,9 @@ export function useBodyTimeline() {
     queryFn: async () => {
       const [current, legacy] = await Promise.all([
         fetchAllRows<TimelineRows['exercises'][number]>((from, to) => supabase.from('exercises')
-          .select('workout_id,name,actual_weight,actual_reps,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
+          .select('workout_id,name,actual_weight,actual_reps,sort_order,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
         fetchAllRows<TimelineRows['legacySets'][number]>((from, to) => supabase.from('exercise_sets')
-          .select('workout_id,exercise_name,actual_weight,actual_reps,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
+          .select('workout_id,exercise_name,actual_weight,actual_reps,set_number,workouts!inner(user_id)').eq('workouts.user_id', userId).eq('completed', true).order('id').range(from, to)),
       ]);
       return { current, legacy };
     },

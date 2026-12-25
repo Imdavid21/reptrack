@@ -109,17 +109,26 @@ describe('muscle ink', () => {
 });
 
 describe('database rows', () => {
-  const workout = (id: string, offset: number, extra = {}) => ({ id, date: day(offset), day_name: 'Push', is_skipped: false, workout_duration_minutes: null, post_difficulty: null, post_satisfaction: null, ...extra });
+  const workout = (id: string, offset: number, extra = {}) => ({ id, date: day(offset), started_at: null as string | null, day_name: 'Push', is_skipped: false, workout_duration_minutes: null, post_difficulty: null, post_satisfaction: null, ...extra });
   const rows = (extra: Partial<TimelineRows>): TimelineRows => ({ metrics: [], habits: [], checkins: [], workouts: [], exercises: [], legacySets: [], activities: [], meals: [], water: [], ...extra });
-  const set = (workout_id: string, name: string, actual_weight: string | null, actual_reps: string) => ({ workout_id, name, actual_weight, actual_reps });
+  const set = (workout_id: string, name: string, actual_weight: string | null, actual_reps: string, sort_order = 0) => ({ workout_id, name, actual_weight, actual_reps, sort_order });
 
   it('reads loads as they were typed', () => {
     const input = toTimelineInput(rows({ workouts: [workout('a', 0)], exercises: [set('a', 'Lat Pulldown (Set 1)', '42.5kg', '10'), set('a', 'Lat Pulldown (Set 2)', 'Level 6', '12'), set('a', 'Lat Pulldown (Set 3)', null, '8')] }));
     expect(input.sets.map(item => [item.exercise, item.weight, item.reps])).toEqual([['Lat Pulldown', 42.5, 10], ['Lat Pulldown', 0, 12], ['Lat Pulldown', 0, 8]]);
   });
 
+  it('puts sessions in the order they started and sets in the order they were done', () => {
+    const input = toTimelineInput(rows({
+      workouts: [workout('evening', 0, { started_at: `${day(0)}T18:00:00Z` }), workout('morning', 0, { started_at: `${day(0)}T07:00:00Z`, day_name: 'Run and row' })],
+      exercises: [set('evening', 'Dips (Set 2)', null, '9', 5), set('evening', 'Dips (Set 1)', null, '12', 4), set('morning', 'Dips (Set 1)', null, '20', 9)],
+    }));
+    expect(input.sets.map(item => item.reps)).toEqual([20, 12, 9]);
+    expect(input.workouts.map(item => item.id)).toEqual(['morning', 'evening']);
+  });
+
   it('adds sessions that only the old table has, once', () => {
-    const legacy = (workout_id: string) => ({ workout_id, exercise_name: 'T-Bar Row', actual_weight: 30, actual_reps: 12 });
+    const legacy = (workout_id: string) => ({ workout_id, exercise_name: 'T-Bar Row', actual_weight: 30, actual_reps: 12, set_number: 1 });
     const input = toTimelineInput(rows({
       workouts: [workout('copied', 0), workout('old', 5), workout('old again', 5)],
       exercises: [set('copied', 'T-Bar Row', '30', '12')], legacySets: ['copied', 'old', 'old again'].map(legacy),

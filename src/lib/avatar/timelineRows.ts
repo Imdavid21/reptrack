@@ -7,17 +7,17 @@ import type { TimelineInput } from './timeline';
 
 type Loose = number | string | null;
 interface Extras { energy_level: number | null; pullups: number | null; supplements: unknown }
-interface LoggedSet { workout_id: string; exercise: string; actual_weight: Loose; actual_reps: Loose }
+interface LoggedSet { workout_id: string; exercise: string; actual_weight: Loose; actual_reps: Loose; order: number }
 
 export interface TimelineRows {
   metrics: ({ date: string; bodyweight: number | null; sleep_hours: number | null } & Extras)[];
   /** Per-workout habits, the way the app stored energy, pull-ups, supplements and water before daily logs. */
   habits: ({ workout_id: string; water_intake: number | null } & Extras)[];
   checkins: ({ checkin_date: string; body_fat_percentage: number | null } & TapeReadings)[];
-  workouts: { id: string; date: string; day_name: string | null; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
-  exercises: { workout_id: string; name: string; actual_weight: Loose; actual_reps: Loose }[];
+  workouts: { id: string; date: string; started_at: string | null; day_name: string | null; is_skipped: boolean | null; workout_duration_minutes: number | null; post_difficulty: number | null; post_satisfaction: number | null }[];
+  exercises: { workout_id: string; name: string; actual_weight: Loose; actual_reps: Loose; sort_order: number | null }[];
   /** Sets logged by an earlier version of the app. Sessions that were not copied to `exercises` exist only here. */
-  legacySets: { workout_id: string; exercise_name: string; actual_weight: Loose; actual_reps: Loose }[];
+  legacySets: { workout_id: string; exercise_name: string; actual_weight: Loose; actual_reps: Loose; set_number: number | null }[];
   activities: { id?: string; date: string; activity_type: string | null; duration_minutes: number | null; distance_km: number | null; calories: number | null }[];
   meals: { date: string; calories: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null; sugar: number | null; sodium: number | null; potassium: number | null; caffeine: number | null }[];
   water: { timestamp: string; amount: number | null }[];
@@ -54,13 +54,18 @@ function uncopiedSets(rows: TimelineRows, dateOf: Map<string, string>): LoggedSe
     if (!date || copied.has(id)) return false;
     if (!sessionOf.has(date)) sessionOf.set(date, id);
     return sessionOf.get(date) === id;
-  }).map(set => ({ ...set, exercise: nameOf(set.exercise_name) }));
+  }).map(set => ({ ...set, exercise: nameOf(set.exercise_name), order: set.set_number ?? 0 }));
 }
 
 export function toTimelineInput(rows: TimelineRows): Omit<TimelineInput, 'today'> {
-  const workouts = rows.workouts.filter(workout => !workout.is_skipped);
+  // Rows arrive in the order of their random ids. Sessions are put in the order they started and sets in the order they were done.
+  const started = new Map(rows.workouts.map(workout => [workout.id, Date.parse(workout.started_at ?? workout.date)]));
+  const byStart = (a: string, b: string) => (started.get(a) ?? 0) - (started.get(b) ?? 0);
+  const workouts = rows.workouts.filter(workout => !workout.is_skipped).sort((a, b) => byStart(a.id, b.id));
   const dateOf = new Map(workouts.map(workout => [workout.id, workout.date]));
-  const sets = [...rows.exercises.map(set => ({ ...set, exercise: nameOf(set.name) })), ...uncopiedSets(rows, dateOf)].filter(set => dateOf.has(set.workout_id));
+  const sets = [...rows.exercises.map(set => ({ ...set, exercise: nameOf(set.name), order: set.sort_order ?? 0 })), ...uncopiedSets(rows, dateOf)]
+    .filter(set => dateOf.has(set.workout_id))
+    .sort((a, b) => byStart(a.workout_id, b.workout_id) || a.order - b.order);
   const hasSets = new Set(sets.map(set => set.workout_id));
   const habits = rows.habits.flatMap(row => {
     const date = dateOf.get(row.workout_id);
