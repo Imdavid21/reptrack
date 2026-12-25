@@ -29,6 +29,9 @@ export const sentenceCase = (name: string) => name.charAt(0) + name.slice(1).toL
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatNumber(count)} ${count === 1 ? one : many}`;
 
+/** "quads", "quads and calves", "quads, calves and glutes" */
+export const joinNames = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 /** "+1.4", "−0.9", "0.0" with exactly `digits` decimals. */
 export function formatSigned(value: number, digits: number): string {
   const text = formatFixed(Math.abs(value), digits);

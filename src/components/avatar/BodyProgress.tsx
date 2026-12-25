@@ -3,6 +3,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Pause, Play } from 'lucide-react';
 import { LoadError, NothingLogged } from '@/components/dataroom/DataroomStates';
 import { Disclosure } from '@/components/dataroom/Disclosure';
+import { Findings } from '@/components/dataroom/Findings';
 import { MuscleDetail, MuscleGrid } from '@/components/dataroom/MuscleGrid';
 import { Segmented } from '@/components/dataroom/Segmented';
 import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
@@ -13,6 +14,7 @@ import { BODY_REGIONS, type BodyRegion } from '@/lib/avatar/bodyMesh';
 import type { BodyModel } from '@/lib/avatar/bodyShape';
 import { blendShapes, createShapeTrack } from '@/lib/avatar/shapeTrack';
 import { DOMAINS, inkAt, liftsAt, loggedPerDay, middleGain, totalsAt, type BodyTimeline, type InkLayer } from '@/lib/avatar/timeline';
+import type { Goals } from '@/lib/dataroom/goals';
 import { formatChange, formatDay, formatFixed, formatFullDay, formatNumber, plural, sentenceCase } from '@/lib/dataroom/format';
 import { BodyStage } from './BodyStage';
 import type { RingDays } from './bodyScene';
@@ -30,13 +32,13 @@ const LAYER_OPTIONS = LAYERS.map(({ key, label }) => ({ value: key, label }));
 
 /** The person's body as their log describes it, on any day from the first entry to today, and at the goal. */
 export function BodyProgress() {
-  const { timeline, isLoading, error, refetch } = useBodyTimeline();
+  const { timeline, goals, isLoading, error, refetch } = useBodyTimeline();
   const model = useBodyModel();
 
   if (error) return <LoadError onRetry={refetch} />;
   if (isLoading || model.isLoading) return <LoadingStage />;
   if (!timeline) return <NothingLogged>Log your weight, a workout or a meal and your body appears here.</NothingLogged>;
-  return <BodyView timeline={timeline} model={model.data ?? null} />;
+  return <BodyView timeline={timeline} goals={goals} model={model.data ?? null} />;
 }
 
 function LoadingStage() {
@@ -49,7 +51,7 @@ function LoadingStage() {
   );
 }
 
-function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyModel | null }) {
+function BodyView({ timeline, goals, model }: { timeline: BodyTimeline; goals: Goals; model: BodyModel | null }) {
   const { days, weight, bodyFat, goal, heightCm } = timeline;
   const last = days.length - 1;
   const reduceMotion = useReducedMotion();
@@ -209,6 +211,7 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
         </section>
       </div>
 
+      <Findings timeline={timeline} goals={goals} />
       <LoggedSection timeline={timeline} />
       <HowItIsDrawn timeline={timeline} />
     </div>
