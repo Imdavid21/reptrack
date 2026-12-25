@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { addWeeks, format } from 'date-fns';
 import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomPage';
 import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplorer';
 import { Row, RowList } from '@/components/dataroom/Rows';
 import { Columns, Section } from '@/components/dataroom/Section';
+import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
 import { formatDay, formatFixed, formatNumber, formatSigned, plural, withUnit } from '@/lib/dataroom/format';
 import { formatSpan } from '@/lib/dataroom/ranges';
@@ -95,6 +96,7 @@ const TAPE = [
 ] as const;
 
 function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline }) {
+  const [isMeasuring, setIsMeasuring] = useState(false);
   const readings = (unit: string, digits: number, read: (checkin: BodyTimeline['checkins'][number]) => number | null | undefined) => {
     const found = checkins.flatMap(checkin => { const value = read(checkin); return value ? [{ day: checkin.day, value }] : []; });
     const latest = found.at(-1);
@@ -109,17 +111,18 @@ function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline
   ].filter(row => row.reading);
   const inches = checkins.filter(checkin => checkin.convertedFromInches);
   return (
-    <Section title="Measurements" className="lg:row-span-2" note={rows.length ? undefined : 'Fill in the weekly check on Today to follow waist, chest, arms and calves here.'}>
+    <Section title="Measurements" className="lg:row-span-2" note={rows.length ? undefined : 'Measure your waist, chest, arms and calves to follow them here. Your 3D body takes its shape from them.'} action={{ label: 'Add measurements', onClick: () => setIsMeasuring(true) }}>
       {rows.length > 0 && (
         <div className="surface-card divide-y divide-border">
           {rows.map(({ label, reading }) => reading && <Row key={label} title={label} detail={reading.date} value={reading.value} valueDetail={reading.change} />)}
         </div>
       )}
       {inches.length > 0 && <p className="type-caption mt-3 text-pretty">{inches.map(checkin => formatDay(days[checkin.day])).join(' and ')}: the saved sizes only fit a body in inches, so they are shown converted to centimetres.</p>}
+      <MeasurementsSheet open={isMeasuring} onOpenChange={setIsMeasuring} />
     </Section>
   );
 }
 
 export default function DataroomBody() {
-  return <DataroomPage title="Body" empty="Log your weight or a weekly check and it appears here.">{view => <BodySections {...view} />}</DataroomPage>;
+  return <DataroomPage title="Body" empty="Log your weight or measurements on Today and they appear here.">{view => <BodySections {...view} />}</DataroomPage>;
 }

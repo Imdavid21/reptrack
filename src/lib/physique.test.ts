@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeInches, toCentimetres } from './physique';
+import { looksLikeInches, readTape, toCentimetres } from './physique';
 
 describe('tape readings', () => {
   it('leaves centimetre check-ins alone', () => {
@@ -24,5 +24,20 @@ describe('tape readings', () => {
   it('recognises inches from limbs alone', () => {
     expect(looksLikeInches({ calf_left_cm: 15, calf_right_cm: 15 })).toBe(true);
     expect(looksLikeInches({ calf_left_cm: 37 })).toBe(false);
+  });
+});
+
+describe('typing a tape size', () => {
+  it('reads both units and a decimal comma', () => {
+    expect(readTape('waist_cm', ' 82,5 ', 'cm')).toEqual({ cm: 82.5 });
+    expect(readTape('waist_cm', '32.5', 'in')).toEqual({ cm: 82.6 });
+    expect(readTape('waist_cm', '  ', 'cm')).toEqual({ cm: null });
+  });
+
+  it('says what is wrong instead of saving it', () => {
+    expect(readTape('waist_cm', '33', 'cm').problem).toBe('too small');
+    expect(readTape('waist_cm', '82', 'in').problem).toBe('too large');
+    expect(readTape('chest_cm', '0', 'cm').problem).toBe('too small');
+    expect(readTape('chest_cm', '100cm', 'cm').problem).toBe('not a number');
   });
 });

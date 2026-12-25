@@ -5,6 +5,8 @@ import { LoadError, NothingLogged } from '@/components/dataroom/DataroomStates';
 import { Disclosure } from '@/components/dataroom/Disclosure';
 import { MuscleDetail, MuscleGrid } from '@/components/dataroom/MuscleGrid';
 import { Segmented } from '@/components/dataroom/Segmented';
+import { MeasurementsSheet } from '@/components/health/MeasurementsSheet';
+import { Button } from '@/components/ui/button';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import { useKeptPlace, useKeptState } from '@/hooks/useReturn';
 import { BODY_REGIONS, type BodyRegion } from '@/lib/avatar/bodyMesh';
@@ -256,12 +258,13 @@ const LoggedSection = ({ timeline }: { timeline: BodyTimeline }) => {
 
 /** States plainly which parts of the figure are measured and which are worked out. */
 function HowItIsDrawn({ timeline }: { timeline: BodyTimeline }) {
+  const [isMeasuring, setIsMeasuring] = useState(false);
   const { checkins, weighIns, days, goal, bodyFatIsMeasured } = timeline;
   const tapes = checkins.filter(checkin => Object.values(checkin.girths).some(Boolean));
   const inches = checkins.filter(checkin => checkin.convertedFromInches);
   const items = [
     ['Measured', `Height, ${plural(weighIns.length, 'weigh-in')}${tapes.length ? ` and ${plural(tapes.length, 'tape check-in')} (${tapes.map(checkin => formatDay(days[checkin.day])).join(', ')}), marked with circles on the curve` : ''}. The figure's volume matches your weight, and a tape around it reads your check-ins.`],
-    ['Estimated', `Body fat${bodyFatIsMeasured ? ' away from the days you logged it' : ', from height, weight and age'}, and tape sizes on every other day. A quarter of each weight change is taken to be lean tissue.${goal ? ' The goal body uses the same rule.' : ''} A new check-in makes the shape more accurate.`],
+    ['Estimated', `Body fat${bodyFatIsMeasured ? ' away from the days you logged it' : ', from height, weight and age'}, and tape sizes on every other day. A quarter of each weight change is taken to be lean tissue.${goal ? ' The goal body uses the same rule.' : ''} New measurements make the shape more accurate.`],
     ['Lines', 'Sets count towards every muscle a lift trains. Walking, riding, running and boxing count towards the muscles they use. Strength is the middle change in estimated one-rep max.'],
     ['Floor ring', 'One tick per day for the last year. The more kinds of things you logged that day, the longer the tick.'],
     ['Not yours', 'Face, hands and overall proportions come from a generic model.'],
@@ -272,6 +275,8 @@ function HowItIsDrawn({ timeline }: { timeline: BodyTimeline }) {
       <dl className="space-y-3 px-4 pb-4">
         {items.map(([term, text]) => <div key={term}><dt className="text-sm font-semibold">{term}</dt><dd className="type-supporting">{text}</dd></div>)}
       </dl>
+      <div className="px-4 pb-4"><Button variant="outline" onClick={() => setIsMeasuring(true)}>Add measurements</Button></div>
+      <MeasurementsSheet open={isMeasuring} onOpenChange={setIsMeasuring} />
     </Disclosure>
   );
 }

@@ -31,7 +31,8 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[88dvh] flex-col overflow-y-auto rounded-t-[var(--radius-sheet)] border border-border bg-popover text-popover-foreground pb-[env(safe-area-inset-bottom)] shadow-[var(--elevation-overlay)]",
+        // vaul fills the space below a sheet with an ::after. These sheets scroll themselves, so it would cover whatever is below the fold.
+        "after:hidden fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[88dvh] flex-col overflow-y-auto rounded-t-[var(--radius-sheet)] border border-border bg-popover text-popover-foreground pb-[env(safe-area-inset-bottom)] shadow-[var(--elevation-overlay)]",
         className,
       )}
       {...props}
