@@ -272,7 +272,7 @@ function HowItIsDrawn({ timeline }: { timeline: BodyTimeline }) {
   const items = [
     ['Measured', `Height, ${plural(weighIns.length, 'weigh-in')}${tapes.length ? ` and ${plural(tapes.length, 'tape check-in')} (${tapes.map(checkin => formatDay(days[checkin.day])).join(', ')}), marked with circles on the curve` : ''}. The figure's volume matches your weight, and a tape around it reads your check-ins.`],
     ['Estimated', `Body fat${bodyFatIsMeasured ? ' away from the days you logged it' : ', from height, weight and age'}, and tape sizes on every other day. A quarter of each weight change is taken to be lean tissue.${goal ? ' The goal body uses the same rule.' : ''} New measurements make the shape more accurate.`],
-    ['Lines', 'Sets count towards every muscle a lift trains. Walking, riding, running and boxing count towards the muscles they use. Strength is the middle change in estimated one-rep max.'],
+    ['Lines', 'Each set counts once, split between the muscles the lift mainly trains. Walking, riding, running and boxing count towards the muscles they use. Strength is the middle change in estimated one-rep max.'],
     ['Floor ring', 'One tick per day for the last year. The more kinds of things you logged that day, the longer the tick.'],
     ['Not yours', 'Face, hands and overall proportions come from a generic model.'],
     ...(inches.length ? [['Read as inches', `${inches.map(checkin => `${formatDay(days[checkin.day])} was saved with a waist of ${formatNumber((checkin.girths.waist ?? 0) / 2.54, 1)} cm, so its tape sizes are treated as inches`).join('. ')}. The saved entry is unchanged.`]] : []),

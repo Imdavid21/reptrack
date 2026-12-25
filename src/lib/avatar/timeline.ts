@@ -6,7 +6,7 @@
  */
 import { getMuscleSubRegions } from '@/lib/exerciseClassification';
 import { sessionExerciseType } from '@/lib/exerciseLibrary';
-import { activityMuscleSets, estimateOneRepMax, LANDMARKS } from '@/lib/muscleInsights';
+import { activityMuscleSets, LANDMARKS } from '@/lib/muscleInsights';
 import { toCentimetres, type TapeReadings } from '@/lib/physique';
 import { BODY_REGIONS, type BodyRegion } from './bodyMesh';
 import type { Girths } from './bodyShape';
@@ -302,13 +302,19 @@ export const countedLoad = (kind: LiftKind, weight: number, bodyweight: number) 
   ((kind === 'reps' || kind === 'added') && weight > bodyweight * 0.6 ? 0 : weight);
 
 /**
+ * What a load that can be lifted this often says about lifting once, by the formula of Wathan. Each extra rep counts for
+ * less than the one before. Epley's, which counts them all the same, is within 1.5% up to 20 reps, but would call 30 reps
+ * with a light weight a feat of strength.
+ */
+const oneRepMax = (load: number, reps: number) => (load * 100) / (48.8 + 53.8 * Math.exp(-0.075 * reps));
+
+/**
  * Estimated one-rep max of a set. Bodyweight moves count today's bodyweight on every date, so the figure follows reps
  * and added load rather than falling whenever the person gets lighter. Timed holds have no comparable strength.
  */
 export function setStrength(kind: LiftKind, { weight, reps }: Pick<LoggedSet, 'weight' | 'reps'>, bodyweight: number): number {
-  if (kind === 'timed') return 0;
-  if (kind === 'weight') return estimateOneRepMax(weight, reps);
-  return estimateOneRepMax(kind === 'assisted' ? bodyweight - weight : bodyweight + weight, reps);
+  const load = kind === 'weight' ? weight : kind === 'assisted' ? bodyweight - weight : bodyweight + weight;
+  return kind === 'timed' || load <= 0 || reps <= 0 ? 0 : oneRepMax(load, reps);
 }
 
 // --- Reading the timeline at a date ------------------------------------------------------------------------------

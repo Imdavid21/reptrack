@@ -36,7 +36,7 @@ describe('sessions', () => {
     const [row, unloaded] = liftSessions(findLift(timeline, 'barbell row')!);
     expect(row).toMatchObject({ day: 0, workoutId: 'a', best: { weight: 60, reps: 8 } });
     expect(row.sets).toHaveLength(2);
-    expect(row.score).toBeCloseTo(76, 0);
+    expect(row.score).toBeCloseTo(76.6, 1);
     expect(unloaded).toMatchObject({ day: 2, score: null, best: { reps: 10 } });
     expect(liftSessions(findLift(timeline, 'Pull-ups')!)[0]).toMatchObject({ score: 9, best: { reps: 9 } });
     const plank = findLift(timeline, 'Plank')!;

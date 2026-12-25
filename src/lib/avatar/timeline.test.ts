@@ -100,6 +100,13 @@ describe('muscle ink', () => {
     expect(liftsAt(timeline, 40, 'Lats').map(lift => [lift.exercise, lift.sets])).toEqual([['Lat Pulldown', 12], ['Seated Cable Row', 4]]);
   });
 
+  it('goes on rising with the reps of long sets, a little less with each', () => {
+    const gain = (first: number, then: number) => liftGain(build({ sets: [{ date: day(0), exercise: 'Push-ups', weight: 0, reps: first }, { date: day(40), exercise: 'Push-ups', weight: 0, reps: then }] }).lifts[0], 40)!;
+    expect(gain(12, 24)).toBeGreaterThan(gain(12, 18));
+    expect(gain(12, 18)).toBeGreaterThan(0.1);
+    expect(gain(24, 30)).toBeLessThan(gain(12, 18) / 2);
+  });
+
   it('does not count a typed bodyweight as added load', () => {
     const timeline = build({ metrics: [weighIn(0, 80)], sets: [...sets(0, 1, 80, 'Push-ups'), ...sets(40, 1, 0, 'Push-ups')] });
     expect(liftGain(timeline.lifts[0], 40)).toBeCloseTo(0);

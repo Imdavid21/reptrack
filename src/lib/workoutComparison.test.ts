@@ -78,12 +78,12 @@ describe('progress since last time', () => {
   it('is said in what changed between the best sets', () => {
     expect(review('Leg Press', [set(100, 8), set(90, 12)], { 'Leg Press': [set(100, 6)] }).progress).toEqual({ direction: 'up', text: '+2 reps' });
     expect(review('Leg Press', [set(95, 8)], { 'Leg Press': [set(100, 8)] }).progress).toEqual({ direction: 'down', text: '−5 kg' });
-    expect(review('Leg Press', [set(120, 6)], { 'Leg Press': [set(100, 9)] }).progress).toEqual({ direction: 'up', text: '+11%' });
+    expect(review('Leg Press', [set(120, 6)], { 'Leg Press': [set(100, 9)] }).progress).toEqual({ direction: 'up', text: '+10%' });
     expect(review('Leg Press', [set(100, 8)], { 'Leg Press': [set(100, 8)] }).progress).toEqual({ direction: 'same', text: 'Same' });
     expect(review('Plank', [set(0, 80)], { Plank: [set(0, 60)] }).progress).toEqual({ direction: 'up', text: '+20 s' });
     expect(review('Pull-ups', [set(0, 18)], { 'Pull-ups': [set(0, 25)] }).progress).toEqual({ direction: 'down', text: '−7 reps' });
   });
-  it('counts repetitions that no longer add to the strength estimate', () => {
+  it('goes on counting repetitions in long sets', () => {
     expect(review('Leg Press', [set(60, 25)], { 'Leg Press': [set(60, 18)] }).progress?.text).toBe('+7 reps');
   });
   it('reads added load together with the body, and a typed bodyweight as no load', () => {
