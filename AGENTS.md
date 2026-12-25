@@ -11,3 +11,5 @@
 - Every assistant (MCP) write goes through the planning.ts write guard: client_key replays return the original record, near-duplicates within 10 minutes return a warning, and each write is logged with its prior state so undo_last_write can reverse it; this prevents retry duplicates and keeps assistant changes reversible.
 - Assistant-planned workouts live in planned_workouts and appear as a "Custom" option in the Train screen workout picker, which stores the draft saveId as workout_id; completion is detected when a workouts row with that id exists.
 - Workout review matches canonical exercise identities first, then one-to-one comparable or contextual swaps through shared relationship rules; this prevents duplicate baselines and misleading cross-equipment improvement labels.
+
+- Deploy finished, tested work to `main` without asking first (Vercel publishes it to reptrack.fitness), then confirm the live site serves it; the owner has given standing approval for this.
