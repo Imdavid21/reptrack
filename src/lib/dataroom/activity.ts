@@ -1,9 +1,7 @@
 /** Walks, rides, runs and other activity outside the gym. */
 import type { BodyTimeline, LoggedActivity } from '@/lib/avatar/timeline';
-import { formatFixed, plural } from './format';
+import { capitalise, formatFixed, plural } from './format';
 import { comparedWith, spanDays, sumIn, type Span } from './ranges';
-
-const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export interface Weekly {
   total: number;
@@ -52,7 +50,7 @@ export function describeGrowth(values: ArrayLike<number>, span: Span, before: Sp
   if (before) {
     const earlier = weekly(values, before, since);
     const moved = earlier && spanDays(earlier.counted) >= spanDays(before) / 2 ? comparedWith(now.perWeek, earlier.perWeek, period) : null;
-    return moved && capitalised(moved);
+    return moved && capitalise(moved);
   }
   const split = splitWeeks(now.counted);
   const moved = split && describeDifference(sumIn(values, split.newer), sumIn(values, split.older));
@@ -115,7 +113,7 @@ export function describeSpeed(type: string, speed: number): string {
 }
 
 /** "Walking" */
-export const activityName = (type: string) => capitalised(type.toLowerCase().replace(/_/g, ' ')) || 'Activity';
+export const activityName = (type: string) => capitalise(type.toLowerCase().replace(/_/g, ' ')) || 'Activity';
 
 /** What a session of a type that covers a distance is called. */
 const NOUNS: Record<string, string> = { walking: 'walk', cycling: 'ride', running: 'run' };

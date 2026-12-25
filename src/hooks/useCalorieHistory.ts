@@ -8,20 +8,29 @@ import { DateRange } from '@/contexts/DateRangeContext';
 import { fetchAllRows } from '@/lib/supabasePaging';
 import { resolveBodyweightKg } from '@/lib/workoutCalories';
 import { estimateDayActivity } from '@/lib/dayActivity';
-import { ageOnDate, calculateRee, effectiveWeightAt, nonexerciseBaselineFactor } from '@/lib/energyEngineV3';
+import { ageOnDate, calculateRee, nonexerciseBaselineFactor, weightReader } from '@/lib/energyEngineV3';
 
 interface CalorieDataPoint { date: string; intake: number; burned: number; workoutBurned: number; manualBurned: number; baseline: number; expenditure: number; net: number; }
 
+/** The last 365 days. One request covers every range of the Dataroom, so changing the range is instant. */
+export function useCalorieYear() {
+  const today = new Date();
+  return useCalorieHistory({ from: subDays(today, 364), to: today });
+}
+
 export function useCalorieHistory(dateRange: DateRange) {
   const { user } = useAuth();
-  const { preferences } = useUserPreferences();
-  const { data: metricsData } = useDailyMetrics({ from: subDays(dateRange.from, 30), to: dateRange.to });
+  const { preferences, error: profileError } = useUserPreferences();
+  const { data: metricsData, error: metricsError } = useDailyMetrics({ from: subDays(dateRange.from, 30), to: dateRange.to });
   const avgBodyweight = metricsData?.totals?.avgBodyweight;
   const fallbackWeight = resolveBodyweightKg(avgBodyweight, preferences?.initial_weight_kg);
   const startDateStr = format(dateRange.from, 'yyyy-MM-dd');
   const endDateStr = format(dateRange.to, 'yyyy-MM-dd');
 
-  return useQuery({
+  // Profile and weight are part of the key below. Starting before they are known would load everything once for each.
+  const isReady = (preferences !== undefined || !!profileError) && (metricsData !== undefined || !!metricsError);
+
+  const query = useQuery({
     queryKey: ['calorie-history', user?.id, startDateStr, endDateStr, fallbackWeight, preferences?.height_cm, preferences?.gender, preferences?.date_of_birth, preferences?.nonexercise_lifestyle],
     queryFn: async (): Promise<CalorieDataPoint[]> => {
       if (!user) return [];
@@ -43,7 +52,8 @@ export function useCalorieHistory(dateRange: DateRange) {
       const weightByDate: Record<string, number> = {};
       const observations = (weights as { date: string; bodyweight: number }[]).map(w => ({ date: w.date, kg: Number(w.bodyweight) }));
       const allRangeDays = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
-      allRangeDays.forEach(d => { const ds = format(d, 'yyyy-MM-dd'); weightByDate[ds] = effectiveWeightAt(observations, ds, preferences?.initial_weight_kg).kg; });
+      const weightOn = weightReader(observations, preferences?.initial_weight_kg);
+      allRangeDays.forEach(d => { const ds = format(d, 'yyyy-MM-dd'); weightByDate[ds] = weightOn(ds).kg; });
 
       const intakeByDate: Record<string, number> = {};
       meals.forEach((meal: any) => { intakeByDate[meal.date] = (intakeByDate[meal.date] || 0) + (meal.calories || 0); });
@@ -73,8 +83,9 @@ export function useCalorieHistory(dateRange: DateRange) {
         return { date: dateStr, intake, burned, workoutBurned: workoutBurnByDate[dateStr] || 0, manualBurned: manualBurnByDate[dateStr] || 0, baseline, expenditure, net: intake - expenditure };
       });
     },
-    enabled: !!user,
+    enabled: !!user && isReady,
     staleTime: 2 * 60_000,
     gcTime: 30 * 60_000,
   });
+  return { ...query, isLoading: query.isLoading || !isReady };
 }

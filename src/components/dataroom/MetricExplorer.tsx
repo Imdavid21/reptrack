@@ -8,8 +8,10 @@ import { TimeChart, type ChartMark } from './TimeChart';
 export interface Metric {
   /** Under the number, such as "Calories a day". */
   label: string;
-  /** Average or total over the range. Null when there is nothing to show. */
+  /** Average or total over the range. Null when it is not known. */
   value: number | null;
+  /** Said in place of the number when it is not known. "No data" unless something else fits better. */
+  unknown?: string;
   unit?: string;
   /** The number without its unit. */
   format?: (value: number) => string;
@@ -46,7 +48,7 @@ export function MetricExplorer({ days, span, metrics }: { days: string[]; span: 
               className={cn('surface-card interactive-surface flex min-w-0 flex-col items-start px-3 py-2.5 text-left', on && 'border-foreground bg-foreground text-background hover:bg-foreground')}
             >
               <span className="max-w-full truncate text-xl font-bold leading-7 tracking-tight tabular-nums">
-                {item.value === null ? <span className="text-base">No data</span> : <>{(item.format ?? formatNumber)(item.value)}{item.unit && <span className={cn('text-sm font-medium tracking-normal', item.unit !== '%' && 'ml-1', quiet)}>{item.unit}</span>}</>}
+                {item.value === null ? <span className="text-base">{item.unknown ?? 'No data'}</span> : <>{(item.format ?? formatNumber)(item.value)}{item.unit && <span className={cn('text-sm font-medium tracking-normal', item.unit !== '%' && 'ml-1', quiet)}>{item.unit}</span>}</>}
               </span>
               <span className="text-sm font-medium leading-5">{item.label}</span>
               {item.context && <span className={cn('text-xs leading-4', quiet)}>{item.context}</span>}

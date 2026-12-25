@@ -151,43 +151,51 @@ export function rejectWeightOutliers(observations: WeightObservation[]): WeightO
   return observations.filter(item => Math.abs(item.kg - center) <= threshold);
 }
 
-export function effectiveWeightAt(
-  observations: WeightObservation[],
-  date: string | Date,
-  profileInitialWeightKg?: number | null,
-): EffectiveWeight {
-  const clean = rejectWeightOutliers(collapseSameDayWeights(observations));
-  const preceding = clean.filter(item => { const days = dayDistance(date, item.date); return days >= 0 && days <= 14; });
-  const surrounding = clean.filter(item => Math.abs(dayDistance(date, item.date)) <= 14);
-  const candidates = preceding.length >= 2 ? preceding : surrounding.length >= 2 ? surrounding : preceding;
+/**
+ * Reads the weight on any day from one list of weigh-ins. Cleaning the list takes far longer than reading a day from
+ * it, so keep the reader when many days are needed.
+ */
+export function weightReader(observations: WeightObservation[], profileInitialWeightKg?: number | null): (date: string | Date) => EffectiveWeight {
+  const clean = rejectWeightOutliers(collapseSameDayWeights(observations)).map(item => ({ kg: item.kg, noon: localNoon(item.date).getTime() }));
+  return date => {
+    const noon = localNoon(date).getTime();
+    /** Days since each weigh-in, negative for later ones. */
+    const aged = clean.map(item => ({ kg: item.kg, days: Math.round((noon - item.noon) / DAY_MS) }));
+    const preceding = aged.filter(({ days }) => days >= 0 && days <= 14);
+    const surrounding = aged.filter(({ days }) => Math.abs(days) <= 14);
+    const candidates = preceding.length >= 2 ? preceding : surrounding.length >= 2 ? surrounding : preceding;
 
-  if (candidates.length >= 2) {
-    let totalWeight = 0;
-    let total = 0;
-    candidates.forEach(item => {
-      const distance = Math.abs(dayDistance(date, item.date));
-      const futurePenalty = dayDistance(date, item.date) < 0 ? 0.6 : 1;
-      const recency = Math.exp(-distance / 7) * futurePenalty;
-      total += item.kg * recency;
-      totalWeight += recency;
-    });
-    return { kg: Math.round((total / totalWeight) * 100) / 100, source: 'smoothed_recent', confidence: candidates.length >= 4 ? 'high' : 'medium', observationCount: candidates.length, isFallback: false };
-  }
+    if (candidates.length >= 2) {
+      let totalWeight = 0;
+      let total = 0;
+      candidates.forEach(({ kg, days }) => {
+        const futurePenalty = days < 0 ? 0.6 : 1;
+        const recency = Math.exp(-Math.abs(days) / 7) * futurePenalty;
+        total += kg * recency;
+        totalWeight += recency;
+      });
+      return { kg: Math.round((total / totalWeight) * 100) / 100, source: 'smoothed_recent', confidence: candidates.length >= 4 ? 'high' : 'medium', observationCount: candidates.length, isFallback: false };
+    }
 
-  if (candidates.length === 1) {
-    return { kg: candidates[0].kg, source: 'recent_measurement', confidence: 'medium', observationCount: 1, isFallback: false };
-  }
+    if (candidates.length === 1) {
+      return { kg: candidates[0].kg, source: 'recent_measurement', confidence: 'medium', observationCount: 1, isFallback: false };
+    }
 
-  if (clean.length) {
-    const nearest = [...clean].sort((a, b) => Math.abs(dayDistance(date, a.date)) - Math.abs(dayDistance(date, b.date)))[0];
-    return { kg: nearest.kg, source: 'nearest_historical', confidence: 'low', observationCount: 1, isFallback: false };
-  }
+    if (aged.length) {
+      const nearest = aged.reduce((best, item) => (Math.abs(item.days) < Math.abs(best.days) ? item : best));
+      return { kg: nearest.kg, source: 'nearest_historical', confidence: 'low', observationCount: 1, isFallback: false };
+    }
 
-  if (validWeight(Number(profileInitialWeightKg))) {
-    return { kg: Number(profileInitialWeightKg), source: 'profile_initial', confidence: 'low', observationCount: 0, isFallback: true };
-  }
+    if (validWeight(Number(profileInitialWeightKg))) {
+      return { kg: Number(profileInitialWeightKg), source: 'profile_initial', confidence: 'low', observationCount: 0, isFallback: true };
+    }
 
-  return { kg: GENERIC_WEIGHT_KG, source: 'generic_fallback', confidence: 'low', observationCount: 0, isFallback: true };
+    return { kg: GENERIC_WEIGHT_KG, source: 'generic_fallback', confidence: 'low', observationCount: 0, isFallback: true };
+  };
+}
+
+export function effectiveWeightAt(observations: WeightObservation[], date: string | Date, profileInitialWeightKg?: number | null): EffectiveWeight {
+  return weightReader(observations, profileInitialWeightKg)(date);
 }
 
 export function ageOnDate(dateOfBirth: string | null | undefined, date: string | Date, legacyAge?: number | null): number {

@@ -26,6 +26,8 @@ export function formatMinutes(minutes: number): string {
 
 /** "Upper Chest" to "Upper chest" */
 export const sentenceCase = (name: string) => name.charAt(0) + name.slice(1).toLowerCase();
+/** Starts a sentence, and leaves names inside it as they are. */
+export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatNumber(count)} ${count === 1 ? one : many}`;
 

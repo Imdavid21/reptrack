@@ -1,14 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { dateLabels, niceTicks } from '@/lib/dataroom/axis';
-import { formatNumber } from '@/lib/dataroom/format';
+import { capitalise, formatNumber } from '@/lib/dataroom/format';
 import { formatSpan, type Span } from '@/lib/dataroom/ranges';
 import { cn } from '@/lib/utils';
 import { useSize } from './useSize';
 
 export interface ChartMark extends Span {
-  /** Null when nothing was logged. The chart leaves a gap there. */
+  /** Null when it is not known. The chart leaves a gap there. */
   value: number | null;
-  /** Said after the value while the mark is inspected, such as "6 of 7 days logged". */
+  /** Said while the mark is inspected: after its value, such as "6 of 7 days logged", or why there is none. */
   note?: string;
 }
 
@@ -98,11 +98,12 @@ export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal,
   const mark = active === null ? null : marks[active];
   const shape = plot && active !== null ? plot.shapes[active] : null;
   const hasValues = marks.some(item => item.value !== null) || Boolean(dots?.length);
+  const isPartial = marks.some(item => item.note);
   return (
     <div>
       <p id={readout} aria-live="polite" className="type-supporting min-h-5 tabular-nums">
         {mark
-          ? <><span className="font-semibold text-foreground">{mark.value === null ? 'Nothing logged' : show(mark.value)}</span>{' | '}{formatSpan(days, mark)}{mark.note && <>{' | '}{mark.note}</>}</>
+          ? <><span className="font-semibold text-foreground">{mark.value !== null ? show(mark.value) : capitalise(mark.note ?? 'nothing logged')}</span>{' | '}{formatSpan(days, mark)}{mark.value !== null && mark.note && <>{' | '}{mark.note}</>}</>
           : summary}
       </p>
       <div
@@ -118,7 +119,7 @@ export function TimeChart({ label, days, marks, span, kind = 'bars', dots, goal,
         onBlur={() => setPicked(null)}
         className={cn('relative mt-3 w-full touch-pan-y select-none rounded-lg', className)}
       >
-        {!hasValues && <p className="flex h-full items-center justify-center rounded-lg bg-muted/50 px-6 text-center text-sm text-muted-foreground">Nothing logged in this range.</p>}
+        {!hasValues && <p className="flex h-full items-center justify-center rounded-lg bg-muted/50 px-6 text-center text-sm text-muted-foreground">{isPartial ? 'Too little is logged in this range to show this.' : 'Nothing logged in this range.'}</p>}
         {plot && (
           <svg width={width} height={height} className="block overflow-visible text-foreground" aria-hidden>
             {plot.ticks.map(value => (

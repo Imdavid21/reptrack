@@ -12,7 +12,7 @@ const timeline = (input: Partial<Input>) => buildBodyTimeline({
 }) as BodyTimeline;
 const weighed = (kilos: (day: number) => number, sleptOn: (day: number) => boolean = () => false): Input['metrics'] =>
   everyDay.map(day => ({ date: date(day), bodyweight: kilos(day), sleepHours: sleptOn(day) ? 7 : null, extras: 0 }));
-const titles = (input: Partial<Input>, goals = {}, balance: Parameters<typeof findings>[2] = null) => findings(timeline(input), readGoals(goals), balance).map(finding => finding.title);
+const titles = (input: Partial<Input>, goals = {}, energy: Parameters<typeof findings>[2] = null) => findings(timeline(input), readGoals(goals), energy).map(finding => finding.title);
 
 describe('what stands out', () => {
   it('says nothing when nothing does', () => {
@@ -21,7 +21,7 @@ describe('what stands out', () => {
 
   it('tells where weight is going, seen from the goal', () => {
     const at = (kilos: (day: number) => number, goalWeightKg: number) => findings(timeline({ metrics: weighed(kilos), goalWeightKg }), readGoals({}), null)[0];
-    expect(at(() => 80, 75)).toEqual({ title: 'Your weight is holding steady', detail: 'No change in 3 months, 5.0 kg above your goal of 75 kg.', to: '/app/dataroom/body' });
+    expect(at(() => 80, 75)).toEqual({ title: 'Your weight is holding steady', detail: 'No change in 3 months, 5.0 kg above your goal of 75 kg.', to: '/app/dataroom/body', range: '3M' });
     expect(at(day => 80 - day * 0.05, 70)?.title).toBe('Your weight is moving toward your goal');
     expect(at(day => 80 + day * 0.05, 70)?.title).toBe('Your weight is moving away from your goal');
     expect(at(day => 60 + day * 0.05, 70)?.detail).toMatch(/kg below your goal of 70 kg/);
@@ -29,9 +29,12 @@ describe('what stands out', () => {
   });
 
   it('notices a food log that does not fit the scale, beyond what water explains', () => {
-    const [finding] = findings(timeline({ metrics: weighed(() => 80) }), readGoals({}), { days: 91, paperKg: -4, scaleKg: 0.5 });
-    expect(finding.detail).toBe('By the log you would have lost 4.0 kg in 13 weeks. On the scale you gained 0.5 kg.');
-    expect(titles({ metrics: weighed(() => 80) }, {}, { days: 91, paperKg: -1.5, scaleKg: 0 })).toEqual([]);
+    const input = { metrics: weighed(day => (day < 70 ? 80 : 80.5)), meals: everyDay.map(day => ({ date: date(day), calories: 2000 })) };
+    const burning = (expenditure: number) => everyDay.map(day => ({ date: date(day), expenditure }));
+    const [finding] = findings(timeline(input), readGoals({}), burning(2340));
+    expect(finding).toMatchObject({ detail: 'By the log you would have lost 4.0 kg in 13 weeks. On the scale you gained 0.5 kg.', to: '/app/dataroom/nutrition', range: '3M' });
+    expect(titles(input, {}, burning(2080))).toEqual([]);
+    expect(titles(input, {}, null)).toEqual([]);
   });
 
   describe('lifts', () => {
@@ -59,8 +62,9 @@ describe('what stands out', () => {
     expect(finding.detail).toMatch(/^No sets in the last 4 weeks\. Growth takes at least \d+, \d+ and \d+ a week\.$/);
   });
 
-  it('compares food with the goals once enough days are logged', () => {
-    const meals = (days: number, protein: number, calories: number) => everyDay.slice(-days).map(day => ({ date: date(day), calories, protein }));
+  it('compares food with the goals once enough days have a full log', () => {
+    // Today is not over, so its small breakfast says nothing yet.
+    const meals = (days: number, protein: number, calories: number) => [...everyDay.slice(-days - 1, -1).map(day => ({ date: date(day), calories, protein })), { date: date(DAYS - 1), calories: 300, protein: 5 }];
     expect(titles({ meals: meals(20, 100, 2000) }, { daily_protein_goal: 150, daily_calorie_goal: 2000 })).toEqual(['Protein is 50 g a day short']);
     expect(titles({ meals: meals(20, 148, 2500) }, { daily_protein_goal: 150, daily_calorie_goal: 2000 })).toEqual(['You eat 500 kcal a day more than planned']);
     expect(titles({ meals: meals(20, 148, 2100) }, { daily_protein_goal: 150, daily_calorie_goal: 2000 })).toEqual([]);

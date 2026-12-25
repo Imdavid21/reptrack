@@ -31,8 +31,8 @@ describe('buildHistory', () => {
 
   it('never turns something that was not recorded into zero', () => {
     const history = build({ meals: [{ date: day(1), calories: 500 }, { date: day(1), calories: 700, protein: 20 }, { date: day(2), calories: 0, protein: 0 }] });
-    expect(on(history, 1)).toMatchObject({ food: { kcal: 1200, protein: null, meals: 2 }, waterLitres: null, weightKg: null, sleepHours: null, checkin: null });
-    expect(on(history, 2).food).toEqual({ kcal: 0, protein: 0, meals: 1 });
+    expect(on(history, 1)).toMatchObject({ food: { kcal: 1200, protein: null, foods: 2 }, waterLitres: null, weightKg: null, sleepHours: null, checkin: null });
+    expect(on(history, 2).food).toEqual({ kcal: 0, protein: 0, foods: 1 });
   });
 });
 
@@ -76,7 +76,7 @@ describe('a day', () => {
       ['Push A', ['Skipped'], undefined],
       ['Boxing', [null, '1 h 5 m'], undefined],
       ['Walking', ['2 km', '24 min'], 'about 70 kcal'],
-      ['Food', ['101 g protein', '2 meals'], '2,035 kcal'],
+      ['Food', ['101 g protein', '2 foods'], '2,035 kcal'],
       ['Water', [], '1.5 L'],
       ['Weight', [], '80.25 kg'],
       ['Sleep', [], '7 h 20 m'],
@@ -90,7 +90,7 @@ describe('a day', () => {
   it('can be narrowed to a kind', () => {
     expect(entriesOf(full, 'body').map(entryLine)).toEqual([{ name: '80.25 kg', facts: [] }, { name: 'Measurements', facts: ['Waist 85 cm, chest 100 cm, body fat 18%'] }]);
     expect(entriesOf(full, 'activity').map(entryLine)).toEqual([{ name: 'Boxing', facts: [null, '1 h 5 m', null] }, { name: 'Walking', facts: ['2 km', '24 min', 'about 70 kcal'] }]);
-    expect(entriesOf(full, 'food').map(entryLine)).toEqual([{ name: '2,035 kcal', facts: ['101 g protein', '2 meals'] }]);
+    expect(entriesOf(full, 'food').map(entryLine)).toEqual([{ name: '2,035 kcal', facts: ['101 g protein', '2 foods'] }]);
   });
 
   it('is summed up in a line', () => {

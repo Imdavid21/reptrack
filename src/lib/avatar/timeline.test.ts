@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANDMARKS } from '@/lib/muscleInsights';
 import { BODY_REGIONS } from './bodyMesh';
-import { buildBodyTimeline, inkAt, liftGain, liftsAt, loggedMonths, loggedPerDay, middleGain, setsInWindow, totalsAt, weekAt, type BodyTimeline, type TimelineInput } from './timeline';
+import { buildBodyTimeline, inkAt, liftGain, liftsAt, loggedMonths, loggedPerDay, middleGain, setsInWindow, totalsAt, type BodyTimeline, type TimelineInput } from './timeline';
 import { toTimelineInput, type TimelineRows } from './timelineRows';
 
 const day = (offset: number) => new Date(Date.UTC(2030, 0, 1 + offset)).toISOString().slice(0, 10);
@@ -46,10 +46,8 @@ describe('timeline', () => {
     expect(build({ metrics: [weighIn(0, 80)], checkins: [{ date: day(3), bodyFatPercent: null, waist_cm: 0 }] }).checkins).toHaveLength(0);
   });
 
-  it('leaves averages empty when nothing was logged that week', () => {
+  it('counts entries and the days that have one', () => {
     const timeline = build({ meals: [{ date: day(0), calories: 900, protein: 40 }, { date: day(0), calories: 1100, protein: 60 }, { date: day(3), calories: 1000, protein: 50 }] });
-    expect(weekAt(timeline, 3)).toMatchObject({ calories: 1500, protein: 75, litres: null, sleepHours: null, activeMinutes: 0 });
-    expect(weekAt(timeline, 40).calories).toBeNull();
     expect(totalsAt(timeline, 40)).toMatchObject({ loggedDays: 2, records: { food: 3, water: 0 } });
   });
 

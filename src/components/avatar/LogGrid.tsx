@@ -9,7 +9,7 @@ const ROWS: Record<Domain, { label: string; one: string; many?: string }> = {
   weight: { label: 'Weight', one: 'weigh-in' },
   training: { label: 'Training', one: 'set' },
   activity: { label: 'Activity', one: 'activity', many: 'activities' },
-  food: { label: 'Food', one: 'meal' },
+  food: { label: 'Food', one: 'food' },
   water: { label: 'Water', one: 'drink' },
   sleep: { label: 'Sleep', one: 'night' },
   checkins: { label: 'Check-ins', one: 'entry', many: 'entries' },

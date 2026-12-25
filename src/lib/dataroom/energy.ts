@@ -2,7 +2,6 @@
 import type { BodyTimeline, Nutrient } from '@/lib/avatar/timeline';
 import { parseDateKey } from '@/lib/dateKey';
 import { KCAL_PER_KG_BODY_MASS } from '@/lib/energyEngineV3';
-import type { PaperAndScale } from './findings';
 import { daysWith, spanDays, type Span } from './ranges';
 
 /** A day with less than this is an unfinished log: nearly every adult burns more while lying still. */
@@ -51,6 +50,9 @@ export function averageOf({ amounts, known, complete }: Track, span: Span): Aver
   return { value: days && days >= daysWith(complete, span) * ENOUGH_DAYS ? total / days : null, days };
 }
 
+/** The average a day that every page shows for food and water. */
+export const dailyAverage = (timeline: BodyTimeline, what: Parameters<typeof trackOf>[1], span: Span) => averageOf(trackOf(timeline, what), span).value;
+
 /** What is still true of a nutrient that too few foods have a value for: their share, and what they add up to a day at least. */
 export function recordedPart(timeline: BodyTimeline, nutrient: Nutrient, { from, to }: Span): { share: number; atLeast: number } {
   const full = fullDays(timeline), { amounts, meals } = timeline.nutrients[nutrient], { counts } = timeline.domains.food;
@@ -58,6 +60,9 @@ export function recordedPart(timeline: BodyTimeline, nutrient: Nutrient, { from,
   for (let day = from; day <= to; day++) if (full[day]) { days++; foods += counts[day]; withValue += meals[day]; total += amounts[day]; }
   return { share: foods && withValue / foods, atLeast: days && total / days };
 }
+
+/** What a calorie balance would do to weight, next to what the scale showed over the same days. */
+export interface PaperAndScale { days: number; paperKg: number; scaleKg: number }
 
 export interface EnergyBalance {
   /** From the first to the last full day. */

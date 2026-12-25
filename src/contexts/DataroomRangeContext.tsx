@@ -33,6 +33,9 @@ interface DataroomRangeValue {
 
 const DataroomRangeContext = createContext<DataroomRangeValue | undefined>(undefined);
 
+/** The range that Dataroom pages open with from now on. */
+export const rememberRange = (range: DataroomRangeKey) => window.localStorage.setItem(STORAGE_KEY, range);
+
 function initialRange(): DataroomRangeKey {
   if (typeof window === 'undefined') return '30D';
   const stored = window.localStorage.getItem(STORAGE_KEY) as DataroomRangeKey | null;
@@ -49,7 +52,7 @@ export function DataroomRangeProvider({ children }: { children: ReactNode }) {
 
   const setRange = (next: DataroomRangeKey) => {
     setRangeState(next);
-    if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEY, next);
+    rememberRange(next);
   };
 
   return <DataroomRangeContext.Provider value={{ range, setRange, days, dateRange }}>{children}</DataroomRangeContext.Provider>;

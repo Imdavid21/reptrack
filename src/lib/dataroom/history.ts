@@ -3,9 +3,9 @@ import { format } from 'date-fns';
 import type { BodyTimeline, LoggedActivity, MeasuredCheckin } from '@/lib/avatar/timeline';
 import { localDateKey, parseDateKey } from '@/lib/dateKey';
 import { readNumber } from '@/lib/physique';
-import { formatMinutes, formatNumber, plural, withUnit } from './format';
+import { trackOf } from './energy';
+import { capitalise, formatMinutes, formatNumber, plural, withUnit } from './format';
 import { workoutPath } from './lifts';
-import { nutrientPerDay } from './ranges';
 
 /** A row of the workouts table. */
 export interface WorkoutRow { id: string; date: string; day_name: string | null; is_skipped: boolean | null; workout_duration_minutes: number | null; estimated_net_kcal: number | null }
@@ -26,8 +26,8 @@ export interface DayLog {
   date: string;
   sessions: Session[];
   activities: LoggedActivity[];
-  /** Protein is null when most meals did not record it. */
-  food: { kcal: number; protein: number | null; meals: number } | null;
+  /** Protein is null when too few of the foods have a value for it. */
+  food: { kcal: number; protein: number | null; foods: number } | null;
   waterLitres: number | null;
   weightKg: number | null;
   sleepHours: number | null;
@@ -39,7 +39,6 @@ export interface DayLog {
 /** From this many missing days in a row on, the list says so. */
 const LONG_GAP = 3;
 const toHundredths = (value: number) => Math.round(value * 100) / 100;
-const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function readSession(row: WorkoutRow, sets: number): Session {
   const minutes = Number(row.workout_duration_minutes) || 0;
@@ -53,12 +52,12 @@ const hasEntry = (log: DayLog) => log.sessions.length > 0 || log.activities.leng
 
 /** Every day with an entry, newest first. Today is always there, so that something can be added to it. */
 export function buildHistory(timeline: BodyTimeline, workouts: WorkoutRow[]): DayLog[] {
-  const { days, domains } = timeline;
+  const { days, domains } = timeline, protein = trackOf(timeline, 'protein');
   const logs = days.map((date, day): DayLog => {
-    const meals = domains.food.counts[day];
+    const foods = domains.food.counts[day];
     return {
       date, sessions: [], activities: [], weightKg: null, checkin: null, gap: 0,
-      food: meals ? { kcal: domains.food.amounts[day], protein: nutrientPerDay(timeline, 'protein', { from: day, to: day }).value, meals } : null,
+      food: foods ? { kcal: domains.food.amounts[day], protein: protein.known[day] ? protein.amounts[day] : null, foods } : null,
       waterLitres: domains.water.counts[day] ? domains.water.amounts[day] : null,
       sleepHours: domains.sleep.counts[day] ? toHundredths(domains.sleep.amounts[day]) : null,
     };
@@ -175,7 +174,7 @@ export function entriesOf(log: DayLog, kind: Kind = 'all'): Entry[] {
     ? { id, kind: 'workouts', date, name, facts: ['Skipped'] }
     : { id, kind: 'workouts', date, name, facts: [sets ? plural(sets, 'set') : 'No sets', minutes ? formatMinutes(minutes) : null], value: formatEstimate(kcal), to: workoutPath(id) }));
   for (const activity of log.activities) entries.push({ id: activity.id, kind: 'activity', date, name: capitalise(activityName(activity.type)), facts: [activity.km ? formatKm(activity.km) : null, activity.minutes ? formatMinutes(activity.minutes) : null], value: formatEstimate(activity.calories), edit: { what: 'activity', date, activity } });
-  if (food) entries.push({ id: `${date} food`, kind: 'food', date, name: 'Food', facts: [food.protein === null ? null : `${formatNumber(food.protein)} g protein`, plural(food.meals, 'meal')], value: `${formatNumber(food.kcal)} kcal`, to: `/app/dataroom/nutrition?day=${date}` });
+  if (food) entries.push({ id: `${date} food`, kind: 'food', date, name: 'Food', facts: [food.protein === null ? null : `${formatNumber(food.protein)} g protein`, plural(food.foods, 'food')], value: `${formatNumber(food.kcal)} kcal`, to: `/app/dataroom/nutrition?day=${date}` });
   if (waterLitres !== null) entries.push({ id: `${date} water`, kind: 'water', date, name: 'Water', facts: [], value: `${formatNumber(waterLitres, 2)} L` });
   if (weightKg !== null) entries.push({ id: `${date} weight`, kind: 'body', date, name: 'Weight', facts: [], value: formatKg(weightKg), edit: { what: 'weight', date, value: weightKg } });
   if (sleepHours !== null) entries.push({ id: `${date} sleep`, kind: 'sleep', date, name: 'Sleep', facts: [], value: formatSleep(sleepHours), edit: { what: 'sleep', date, value: sleepHours } });

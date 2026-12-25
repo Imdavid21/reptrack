@@ -1,7 +1,8 @@
 /** What an experiment can follow, before it started and since. */
 import { dayNumber, type BodyTimeline } from '@/lib/avatar/timeline';
+import { dailyAverage } from './energy';
 import { formatNumber, withUnit } from './format';
-import { daysWith, domainPerDay, nutrientPerDay, spanDays, sumIn, type Span } from './ranges';
+import { daysWith, domainPerDay, spanDays, sumIn, type Span } from './ranges';
 
 export interface Measure {
   /** Saved as the metric of an experiment. */
@@ -22,9 +23,9 @@ const perWeek = (total: number, counts: Uint8Array | Uint16Array, span: Span) =>
 export const MEASURES: readonly Measure[] = [
   { name: 'Weight', unit: 'kg', digits: 1, words: /weight/, read: ({ domains, weight }, span) => (daysWith(domains.weight.counts, span) ? weight[span.to] : null) },
   { name: 'Sleep', per: 'a night', unit: 'h', digits: 1, words: /sleep/, read: (timeline, span) => domainPerDay(timeline, 'sleep', span) },
-  { name: 'Calories', per: 'a day', unit: 'kcal', digits: 0, words: /calorie|intake/, read: (timeline, span) => domainPerDay(timeline, 'food', span) },
-  { name: 'Protein', per: 'a day', unit: 'g', digits: 0, words: /protein/, read: (timeline, span) => nutrientPerDay(timeline, 'protein', span).value },
-  { name: 'Water', per: 'a day', unit: 'l', digits: 1, words: /water/, read: (timeline, span) => domainPerDay(timeline, 'water', span) },
+  { name: 'Calories', per: 'a day', unit: 'kcal', digits: 0, words: /calorie|intake/, read: (timeline, span) => dailyAverage(timeline, 'calories', span) },
+  { name: 'Protein', per: 'a day', unit: 'g', digits: 0, words: /protein/, read: (timeline, span) => dailyAverage(timeline, 'protein', span) },
+  { name: 'Water', per: 'a day', unit: 'L', digits: 1, words: /water/, read: (timeline, span) => dailyAverage(timeline, 'water', span) },
   { name: 'Workouts', per: 'a week', digits: 1, words: /workout|session/, read: ({ workoutCounts }, span) => perWeek(sumIn(workoutCounts, span), workoutCounts, span) },
   { name: 'Sets', per: 'a week', digits: 0, words: /\bsets?\b/, read: ({ domains: { training } }, span) => perWeek(sumIn(training.amounts, span), training.counts, span) },
   { name: 'Volume lifted', per: 'a week', unit: 'kg', digits: 0, words: /volume|tonnage/, read: (timeline, span) => perWeek(weightLifted(timeline, span), timeline.domains.training.counts, span) },

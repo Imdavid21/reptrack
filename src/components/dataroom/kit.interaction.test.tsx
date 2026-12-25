@@ -82,8 +82,16 @@ describe('time chart', () => {
   });
 
   it('says so when the range is empty', () => {
-    chart({ marks: WEEKS.map(week => ({ ...week, value: null })) });
+    chart({ marks: WEEKS.map(({ from, to }) => ({ from, to, value: null })) });
     expect(screen.getByText('Nothing logged in this range.')).toBeInTheDocument();
+  });
+
+  it('gives the reason when something was logged and still has no value', () => {
+    const partial = WEEKS.map(week => ({ ...week, value: null, note: '4 of 9 foods have a value' }));
+    chart({ marks: partial });
+    expect(screen.getByText('Too little is logged in this range to show this.')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'End' });
+    expect(readout()).toBe('4 of 9 foods have a value | Jan 15 – 21');
   });
 });
 

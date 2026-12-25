@@ -54,16 +54,19 @@ describe('week tiles', () => {
   it('say what is missing instead of showing a zero', () => {
     const timeline = build({ metrics: [weighIn(0, 80)], meals: [{ date: day(3), calories: 2000, protein: 150 }] });
     render(<MemoryRouter><WeekTiles timeline={timeline} day={60} /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: /No meals.*last logged Jan 24/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /No food.*last logged Jan 24/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /No sleep.*nothing logged yet/ })).toBeInTheDocument();
     expect(screen.queryByText(/^0/)).toBeNull();
   });
 
-  it('average logged days only', () => {
-    const timeline = build({ metrics: [weighIn(0, 80)], meals: [{ date: day(58), calories: 1800, protein: 120 }, { date: day(60), calories: 2200, protein: 160 }] });
-    render(<MemoryRouter><WeekTiles timeline={timeline} day={60} /></MemoryRouter>);
+  it('average the full days, and say so while there is none', () => {
+    const meals = [{ date: day(57), calories: 1800, protein: 120 }, { date: day(58), calories: 2200, protein: 160 }, { date: day(60), calories: 300, protein: 10 }];
+    const { unmount } = render(<MemoryRouter><WeekTiles timeline={build({ metrics: [weighIn(0, 80)], meals })} day={60} /></MemoryRouter>);
     expect(screen.getByRole('button', { name: /2,000 kcal a day/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /140 g protein a day/ })).toBeInTheDocument();
+    unmount();
+    render(<MemoryRouter><WeekTiles timeline={build({ metrics: [weighIn(0, 80)], meals: meals.slice(2) })} day={60} /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: /Too little logged.*last logged Mar 22/ })).toHaveLength(2);
   });
 });
 

@@ -386,44 +386,11 @@ export function loggedPerDay(timeline: BodyTimeline): Uint8Array {
   return Uint8Array.from(timeline.days, (_, day) => Math.round(everyday.filter(domain => timeline.domains[domain].counts[day] > 0).length / everyday.length * 255));
 }
 
-/** Seven days of logging. Averages cover logged days only and are null when there are none; totals of nothing are 0. */
-export interface WeekSummary {
-  workouts: number;
-  sets: number;
-  activeMinutes: number;
-  km: number;
-  calories: number | null;
-  protein: number | null;
-  litres: number | null;
-  sleepHours: number | null;
-}
-
-export const sumDays = (values: ArrayLike<number>, from: number, to: number) => {
+const sumDays = (values: ArrayLike<number>, from: number, to: number) => {
   let total = 0;
   for (let day = Math.max(0, from); day <= to; day++) total += values[day];
   return total;
 };
-
-/** The seven days ending on `day`. */
-export function weekAt(timeline: BodyTimeline, day: number): WeekSummary {
-  const { domains } = timeline;
-  const from = day - 6;
-  const perLoggedDay = (amounts: Float32Array, domain: Domain) => {
-    let logged = 0;
-    for (let i = Math.max(0, from); i <= day; i++) if (domains[domain].counts[i]) logged++;
-    return logged ? sumDays(amounts, from, day) / logged : null;
-  };
-  return {
-    workouts: sumDays(timeline.workoutCounts, from, day),
-    sets: sumDays(domains.training.counts, from, day),
-    activeMinutes: Math.round(sumDays(domains.activity.amounts, from, day) + sumDays(timeline.trainingMinutes, from, day)),
-    km: sumDays(timeline.distanceKm, from, day),
-    calories: perLoggedDay(domains.food.amounts, 'food'),
-    protein: perLoggedDay(timeline.nutrients.protein.amounts, 'food'),
-    litres: perLoggedDay(domains.water.amounts, 'water'),
-    sleepHours: perLoggedDay(domains.sleep.amounts, 'sleep'),
-  };
-}
 
 export interface RunningTotals {
   workouts: number;

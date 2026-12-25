@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { subDays } from 'date-fns';
 import { BarList } from '@/components/dataroom/Bars';
 import { DataroomPage, type DataroomView } from '@/components/dataroom/DataroomPage';
 import { NothingLogged } from '@/components/dataroom/DataroomStates';
@@ -10,17 +9,17 @@ import { MetricExplorer, type Metric } from '@/components/dataroom/MetricExplore
 import { Row } from '@/components/dataroom/Rows';
 import { Columns, Section } from '@/components/dataroom/Section';
 import type { ChartMark } from '@/components/dataroom/TimeChart';
-import { useCalorieHistory } from '@/hooks/useCalorieHistory';
+import { useCalorieYear } from '@/hooks/useCalorieHistory';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import type { BodyTimeline, Nutrient } from '@/lib/avatar/timeline';
 import { averageOf, caloriesByWeekday, energyBalance, FULL_DAY_KCAL, fullDays, recordedPart, trackOf, weekPattern, type EnergyBalance } from '@/lib/dataroom/energy';
-import { formatDay, formatNumber, formatSigned, joinNames, plural } from '@/lib/dataroom/format';
+import { capitalise, formatDay, formatFixed, formatNumber, formatSigned, joinNames, plural } from '@/lib/dataroom/format';
 import { LIMITS } from '@/lib/dataroom/goals';
 import { comparedWith, daysWith, spanDays, sumIn, type Span } from '@/lib/dataroom/ranges';
 import { KCAL_PER_KG_BODY_MASS } from '@/lib/energyEngineV3';
 
 const EMPTY = 'Log what you eat on Today and it appears here.';
-type Energy = ReturnType<typeof useCalorieHistory>;
+type Energy = ReturnType<typeof useCalorieYear>;
 
 function FoodSections({ energy, ...view }: DataroomView & { energy: Energy }) {
   const { timeline, goals, span, bars, byWeek, before, period } = view;
@@ -91,15 +90,16 @@ function foodMetrics({ timeline, goals, span, bars, byWeek, before, period }: Da
       return { ...bar, value: track.amounts[day], note: day === today ? 'so far today' : track.complete[day] ? undefined : 'not a full log' };
     });
 
+    const recorded = average.value === null && what !== 'calories' && what !== 'water' && daysWith(fullDays(timeline), span) ? recordedPart(timeline, what, span) : null;
     const summarise = () => {
       if (average.value === null) {
         if (what === 'water') return 'No water logged on a day that is over.';
-        return what === 'calories' || !daysWith(fullDays(timeline), span) ? 'No day with a full log yet.' : describeRecorded(recordedPart(timeline, what, span), what);
+        return recorded && what !== 'calories' ? describeRecorded(recorded, what) : 'No day with a full log yet.';
       }
       const covered = plural(average.days, 'day');
       // A few days of an earlier period do not stand for it.
       const compared = before && earlier && earlier.days >= spanDays(before) / 3 ? comparedWith(average.value, earlier.value, period) : null;
-      if (compared) return `${opening(compared)} | ${covered}`;
+      if (compared) return `${capitalise(compared)} | ${covered}`;
       if (!goal || what === 'carbs' || what === 'fat') return `Average of ${covered}`;
       const isMet = (amount: number) => (what === 'calories' ? Math.abs(amount / goal - 1) <= NEAR_GOAL : amount >= goal);
       const met = daysWith(track.known.map((isKnown, day) => Number(isKnown && track.complete[day] && isMet(track.amounts[day]))), span);
@@ -107,19 +107,21 @@ function foodMetrics({ timeline, goals, span, bars, byWeek, before, period }: Da
     };
 
     return {
-      label, unit, goal, marks, value: average.value, format: value => formatNumber(value, digits),
-      context: goal ? `goal ${formatNumber(goal, digits)}${unit ? ` ${unit}` : ''}` : undefined,
+      label, unit, goal, marks, value: average.value, format: value => (digits ? formatFixed(value, digits) : formatNumber(value)),
+      unknown: recorded?.share ? 'Unknown' : undefined,
+      context: recorded?.share ? `${inTen(recorded.share)} of 10 foods have it` : goal ? `goal ${formatNumber(goal, digits)}${unit ? ` ${unit}` : ''}` : undefined,
       chart: `${label} a day${byWeek ? ', by week' : ''}`,
       summary: summarise(),
     };
   });
 }
 
-const opening = (sentence: string) => sentence.charAt(0).toUpperCase() + sentence.slice(1);
+/** A share of the foods as a number out of ten. Neither none nor all, because it is about some of them. */
+const inTen = (share: number) => Math.min(9, Math.max(1, Math.round(share * 10)));
 
 function describeRecorded({ share, atLeast }: ReturnType<typeof recordedPart>, nutrient: Nutrient): string {
   if (!share) return `No food has a ${nutrient} value.`;
-  const ofTen = Math.min(9, Math.max(1, Math.round(share * 10)));
+  const ofTen = inTen(share);
   return `Only ${ofTen} of 10 foods ${ofTen === 1 ? 'has' : 'have'} a ${nutrient} value. They alone add up to ${formatNumber(atLeast)} g a day.`;
 }
 
@@ -157,7 +159,7 @@ function Balance({ timeline, goals, span, energy }: DataroomView & { energy: Ene
           { label: 'Difference', value: formatSigned(difference, 0), detail: plan === null ? 'kcal a day' : `goal ${formatSigned(plan, 0)}` },
         ]} />
         {plan !== null && byGoal !== null && Math.abs(byGoal - plan) > GOALS_APART && (
-          <p className="type-supporting text-pretty">Your two goals do not fit together: eating {formatNumber(byGoal + burned)} kcal makes a difference of {formatSigned(byGoal, 0)}, not {formatSigned(plan, 0)}.</p>
+          <p className="type-supporting text-pretty">Your two goals do not match. Eating {formatNumber(byGoal + burned)} kcal puts you {formatNumber(Math.abs(byGoal))} a day {byGoal < 0 ? 'below' : 'above'} what you burn, not {formatNumber(Math.abs(plan))}{byGoal < 0 ? '' : ' below it'}.</p>
         )}
         {weight && (
           <div className="surface-card divide-y divide-border">
@@ -195,9 +197,9 @@ function describeBalance({ obstacle, weight, span, fullDays: full }: EnergyBalan
   }
   const gap = formatNumber(Math.round(Math.abs(apart) * KCAL_PER_KG_BODY_MASS / weight.days / 10) * 10);
   const [cause, moves] = apart < 0
-    ? ['meals or portions are missing from the log, or the burn estimate is too high', 'rises']
+    ? ['some food is missing from the log, or the burn estimate is too high', 'rises']
     : ['portions are smaller than noted, or the burn estimate is too low', 'falls'];
-  return `Log and scale are about ${gap} kcal a day apart. Either ${cause}. Four weeks of eating as usual, with all of it weighed and logged, would tell: if your average ${moves} by that much, it was the log.`;
+  return `The log and the scale are about ${gap} kcal a day apart. Either ${cause}. To find out, eat as usual and weigh and log all of it for four weeks. If your average ${moves} by about that much, it was the log.`;
 }
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -247,7 +249,7 @@ function OtherNutrients({ timeline, goals, span }: DataroomView) {
         {read.map(({ nutrient, unit, goal, days, isLeast, value }) => value !== null && (
           <Row
             key={nutrient}
-            title={opening(nutrient)}
+            title={capitalise(nutrient)}
             detail={[goal, isLeast ? 'some foods have no value' : plural(days, 'day')].filter(Boolean).join(' | ')}
             value={`${isLeast ? 'at least ' : ''}${formatNumber(value)} ${unit}`}
             valueDetail="a day"
@@ -259,8 +261,6 @@ function OtherNutrients({ timeline, goals, span }: DataroomView) {
 }
 
 export default function DataroomNutrition() {
-  // One request covers every range, so changing it stays instant.
-  const today = new Date();
-  const energy = useCalorieHistory({ from: subDays(today, 364), to: today });
+  const energy = useCalorieYear();
   return <DataroomPage title="Food" empty={EMPTY}>{view => <FoodSections {...view} energy={energy} />}</DataroomPage>;
 }
