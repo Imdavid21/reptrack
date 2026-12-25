@@ -275,6 +275,13 @@ export const EXERCISE_ALIASES: Record<string, string> = {
   'wrist curl': 'Wrist Curl',
   'dumbbell shrug': 'Dumbbell Shrug',
   'high/wide leg press': 'High/Wide Leg Press',
+
+  // One exercise that has been logged under two spellings.
+  'dumbbell wrist curl': 'Dumbbell Wrist Curls',
+  'behind-the-back wrist curl': 'Behind-the-Back Wrist Curls',
+  'preacher curl cable': 'Cable Preacher Curl',
+  'hip abduction machine': 'Hip Abduction',
+  'weighted cable crunch': 'Cable Crunch',
 };
 
 /**

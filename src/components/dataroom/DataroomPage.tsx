@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { DataroomRangeProvider, useDataroomRange } from '@/contexts/DataroomRangeContext';
+import { DATAROOM_RANGE_NAMES, DataroomRangeProvider, useDataroomRange } from '@/contexts/DataroomRangeContext';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import type { BodyTimeline } from '@/lib/avatar/timeline';
 import type { Goals } from '@/lib/dataroom/goals';
-import { splitRange, type Span } from '@/lib/dataroom/ranges';
+import { spanBefore, splitRange, type Span } from '@/lib/dataroom/ranges';
 import { DataroomRangeSelector } from './DataroomRangeSelector';
 import { LoadError, NothingLogged, PageSkeleton } from './DataroomStates';
 
@@ -17,6 +17,10 @@ export interface DataroomView {
   bars: Span[];
   /** True when a bar covers a week. */
   byWeek: boolean;
+  /** The same number of days directly before, or null when logging had not started by then. */
+  before: Span | null;
+  /** "3 months", to complete "in the last …" and "than in the … before". */
+  period: string;
 }
 
 interface DataroomPageProps {
@@ -47,12 +51,13 @@ export function DataroomPage({ title, range = true, empty, children }: DataroomP
 
 function LoadedLog({ empty, children }: Pick<DataroomPageProps, 'empty' | 'children'>) {
   const { timeline, goals, isLoading, error, refetch } = useBodyTimeline();
-  const { days: rangeDays } = useDataroomRange();
+  const { range, days: rangeDays } = useDataroomRange();
   const view = useMemo<DataroomView | null>(() => {
     if (!timeline) return null;
     const bars = splitRange(timeline.days.length, rangeDays);
-    return { timeline, goals, bars, span: { from: bars[0].from, to: bars[bars.length - 1].to }, byWeek: rangeDays > 31 };
-  }, [timeline, goals, rangeDays]);
+    const span = { from: bars[0].from, to: bars[bars.length - 1].to };
+    return { timeline, goals, bars, span, byWeek: rangeDays > 31, before: spanBefore(span), period: DATAROOM_RANGE_NAMES[range] };
+  }, [timeline, goals, range, rangeDays]);
   if (error) return <LoadError onRetry={refetch} />;
   if (isLoading) return <PageSkeleton />;
   if (!view) return <NothingLogged>{empty}</NothingLogged>;

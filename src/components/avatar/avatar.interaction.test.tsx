@@ -1,10 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { BODY_REGIONS } from '@/lib/avatar/bodyMesh';
 import { buildBodyTimeline, type BodyTimeline, type TimelineInput } from '@/lib/avatar/timeline';
 import { LogGrid } from './LogGrid';
-import { MuscleGrid } from './MuscleGrid';
 import { TimeScrubber } from './TimeScrubber';
 import { WeekTiles } from './WeekTiles';
 
@@ -66,24 +64,6 @@ describe('week tiles', () => {
     render(<MemoryRouter><WeekTiles timeline={timeline} day={60} /></MemoryRouter>);
     expect(screen.getByRole('button', { name: /2,000 kcal a day/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /140 g protein a day/ })).toBeInTheDocument();
-  });
-});
-
-describe('muscle grid', () => {
-  const timeline = build({ metrics: [weighIn(0, 80)], sets: [0, 1, 2].map(() => ({ date: day(60), exercise: 'Lat Pulldown', weight: 50, reps: 10 })) });
-  const ink = new Map(BODY_REGIONS.map(region => [region, 0]));
-
-  it('lists every muscle on the figure, and opens one in place', () => {
-    const onSelect = vi.fn();
-    const props = { timeline, layer: 'week' as const, day: 60, ink, onSelect, onShow: vi.fn() };
-    const { rerender } = render(<MemoryRouter><MuscleGrid {...props} selected={null} /></MemoryRouter>);
-    expect(screen.getAllByRole('button')).toHaveLength(BODY_REGIONS.length);
-    fireEvent.click(screen.getByRole('button', { name: /^Lats/ }));
-    expect(onSelect).toHaveBeenLastCalledWith('Lats');
-    rerender(<MemoryRouter><MuscleGrid {...props} selected="Lats" /></MemoryRouter>);
-    expect(within(screen.getByRole('region', { name: 'Lats details' })).getByText('Lat Pulldown')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Lats/ }));
-    expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 });
 

@@ -3,11 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useUserPreferences } from './useUserPreferences';
-import { buildBodyTimeline } from '@/lib/avatar/timeline';
+import { buildBodyTimeline, type BodyTimeline } from '@/lib/avatar/timeline';
 import { toTimelineInput, type TimelineRows } from '@/lib/avatar/timelineRows';
 import { localDateKey } from '@/lib/dateKey';
 import { readGoals } from '@/lib/dataroom/goals';
 import { fetchAllRows } from '@/lib/supabasePaging';
+
+let latest: { inputs: readonly unknown[]; timeline: BodyTimeline | null } | null = null;
+/** Every Dataroom page reads the same timeline, so moving between pages does not build it again. */
+function reuse(inputs: readonly unknown[], build: () => BodyTimeline | null): BodyTimeline | null {
+  if (!latest || latest.inputs.some((input, i) => input !== inputs[i])) latest = { inputs, timeline: build() };
+  return latest.timeline;
+}
 
 /**
  * Loads everything the account has ever logged and lays it out per day.
@@ -83,7 +90,8 @@ export function useBodyTimeline() {
   const today = localDateKey();
   const timeline = useMemo(() => {
     if (!metrics.data || !workouts.data || !sets.data || !activities.data || !meals.data || !water.data || !checkins.data || !preferences) return null;
-    return buildBodyTimeline({
+    const inputs = [today, preferences, metrics.data, workouts.data, sets.data, activities.data, meals.data, water.data, checkins.data];
+    return reuse(inputs, () => buildBodyTimeline({
       today,
       heightCm: preferences.height_cm,
       startWeightKg: preferences.initial_weight_kg,
@@ -94,7 +102,7 @@ export function useBodyTimeline() {
         metrics: metrics.data, habits: workouts.data.habits, checkins: checkins.data, workouts: workouts.data.sessions,
         exercises: sets.data.current, legacySets: sets.data.legacy, activities: activities.data, meals: meals.data, water: water.data,
       }),
-    });
+    }));
   }, [today, preferences, metrics.data, workouts.data, sets.data, activities.data, meals.data, water.data, checkins.data]);
 
   const goals = useMemo(() => readGoals(preferences), [preferences]);

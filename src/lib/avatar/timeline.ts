@@ -43,10 +43,15 @@ export interface DomainTrack {
   amounts: Float32Array;
 }
 
+/** What a set of a lift is measured in: load, load added to the body, help taken off it, repetitions, or seconds held. */
+export type LiftKind = 'weight' | 'added' | 'assisted' | 'reps' | 'timed';
+
+/** For a hold, `reps` are seconds. */
 export interface LoggedSet { day: number; weight: number; reps: number; workoutId?: string }
 
 export interface LiftTrack {
   exercise: string;
+  kind: LiftKind;
   regions: { region: BodyRegion; fraction: number }[];
   /** Best set of each session, oldest first. */
   sessions: { day: number; strength: number; weight: number; reps: number }[];
@@ -266,15 +271,18 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
     let lift = byExercise.get(set.exercise);
     if (!lift) {
       const regions = getMuscleSubRegions(set.exercise).filter(({ region }) => REGION_INDEX.has(region)) as LiftTrack['regions'];
-      lift = { exercise: set.exercise, regions, sessions: [], sets: [] };
+      lift = { exercise: set.exercise, kind: liftKind(set.exercise), regions, sessions: [], sets: [] };
       byExercise.set(set.exercise, lift);
     }
-    lift.sets.push({ day, weight: set.weight, reps: set.reps, workoutId: set.workoutId });
-    const strength = setStrength(set, bodyweight);
+    // Some people type their own weight as the load of a bodyweight move. Nobody adds that much, so it is not counted twice.
+    const typedOwnWeight = (lift.kind === 'reps' || lift.kind === 'added') && set.weight > bodyweight * 0.6;
+    const logged = { day, weight: typedOwnWeight ? 0 : set.weight, reps: set.reps };
+    lift.sets.push({ ...logged, workoutId: set.workoutId });
+    const strength = setStrength(lift.kind, logged, bodyweight);
     if (strength <= 0) continue;
     const session = lift.sessions.find(item => item.day === day);
-    if (!session) lift.sessions.push({ day, strength, weight: set.weight, reps: set.reps });
-    else if (strength > session.strength) Object.assign(session, { strength, weight: set.weight, reps: set.reps });
+    if (!session) lift.sessions.push({ ...logged, strength });
+    else if (strength > session.strength) Object.assign(session, { ...logged, strength });
   }
   for (const lift of byExercise.values()) {
     lift.sets.sort((a, b) => a.day - b.day);
@@ -283,18 +291,22 @@ function buildLifts(sets: TimelineInput['sets'], at: (date: string) => number, b
   return [...byExercise.values()].sort((a, b) => b.sets.length - a.sets.length);
 }
 
+function liftKind(exercise: string): LiftKind {
+  if (/\bassisted\b/i.test(exercise)) return 'assisted';
+  const type = sessionExerciseType(exercise);
+  if (type === 'timed') return 'timed';
+  if (type === 'bodyweight') return 'reps';
+  return type === 'weighted_bw' && !/cable|machine/i.test(exercise) ? 'added' : 'weight';
+}
+
 /**
  * Estimated one-rep max of a set. Bodyweight moves count today's bodyweight on every date, so the figure follows reps
  * and added load rather than falling whenever the person gets lighter. Timed holds have no comparable strength.
  */
-function setStrength({ exercise, weight, reps }: TimelineInput['sets'][number], bodyweight: number): number {
-  if (/\bassisted\b/i.test(exercise)) return estimateOneRepMax(bodyweight - weight, reps);
-  const type = sessionExerciseType(exercise);
-  if (type === 'timed') return 0;
-  const liftsBody = type === 'bodyweight' || (type === 'weighted_bw' && !/cable|machine/i.test(exercise));
-  if (!liftsBody) return estimateOneRepMax(weight, reps);
-  // Some people type their own weight as the load. Nobody adds that much, so it is not counted twice.
-  return estimateOneRepMax(bodyweight + (weight > bodyweight * 0.6 ? 0 : weight), reps);
+function setStrength(kind: LiftKind, { weight, reps }: Pick<LoggedSet, 'weight' | 'reps'>, bodyweight: number): number {
+  if (kind === 'timed') return 0;
+  if (kind === 'weight') return estimateOneRepMax(weight, reps);
+  return estimateOneRepMax(kind === 'assisted' ? bodyweight - weight : bodyweight + weight, reps);
 }
 
 // --- Reading the timeline at a date ------------------------------------------------------------------------------

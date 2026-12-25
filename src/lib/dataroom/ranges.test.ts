@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildBodyTimeline, type BodyTimeline } from '@/lib/avatar/timeline';
-import { daysWith, domainPerDay, formatSpan, nutrientPerDay, spanBefore, spanDays, splitRange, sumIn } from './ranges';
+import { comparedWith, daysWith, domainPerDay, formatSpan, nutrientPerDay, spanBefore, spanDays, splitRange, sumIn } from './ranges';
 
 describe('splitRange', () => {
   it('uses single days up to a month and whole weeks beyond it, always ending today', () => {
@@ -27,6 +27,15 @@ describe('windows', () => {
     expect(spanBefore({ from: 10, to: 19 })).toEqual({ from: 0, to: 9 });
     expect(spanBefore({ from: 9, to: 18 })).toBeNull();
     expect(spanDays({ from: 10, to: 19 })).toBe(10);
+  });
+
+  it('says how a value moved, unless there is nothing to compare', () => {
+    expect(comparedWith(117, 100, '3 months')).toBe('17% more than in the 3 months before');
+    expect(comparedWith(80, 100, 'year')).toBe('20% less than in the year before');
+    expect(comparedWith(102, 100, '7 days')).toBe('about the same as in the 7 days before');
+    expect(comparedWith(100, null, '7 days')).toBeNull();
+    expect(comparedWith(100, 0, '7 days')).toBeNull();
+    expect(comparedWith(null, 100, '7 days')).toBeNull();
   });
 
   it('names a span without repeating the month', () => {

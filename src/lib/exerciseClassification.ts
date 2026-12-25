@@ -470,6 +470,19 @@ const CATEGORY_FALLBACK: Record<string, Classification> = {
   core:  { bodyPart: 'Core',   muscleGroup: 'core' },
 };
 
+/** The table above by normalized name. Built once, on first use. */
+let byNormalizedName: Map<string, Classification> | null = null;
+function findNormalized(name: string): Classification | undefined {
+  if (!byNormalizedName) {
+    byNormalizedName = new Map();
+    for (const [key, value] of Object.entries(EXERCISE_CLASSIFICATION)) {
+      const normalized = normalizeExerciseName(key);
+      if (!byNormalizedName.has(normalized)) byNormalizedName.set(normalized, value);
+    }
+  }
+  return byNormalizedName.get(normalizeExerciseName(name));
+}
+
 // ── Lookup logic ─────────────────────────────────────────────────────────────
 function classify(name: string): Classification | undefined {
   const lower = stripSetSuffix(name).toLowerCase().trim();
@@ -478,10 +491,8 @@ function classify(name: string): Classification | undefined {
   if (EXERCISE_CLASSIFICATION[lower]) return EXERCISE_CLASSIFICATION[lower];
 
   // 2 - normalized match
-  const norm = normalizeExerciseName(name);
-  for (const [key, value] of Object.entries(EXERCISE_CLASSIFICATION)) {
-    if (normalizeExerciseName(key) === norm) return value;
-  }
+  const normalized = findNormalized(name);
+  if (normalized) return normalized;
 
   // 3 - fallback pattern matching (ordered: multi-word first)
   for (const [pattern, cls] of FALLBACK_PATTERNS) {

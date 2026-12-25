@@ -37,7 +37,13 @@ function countExtras({ energy_level, pullups, supplements }: Extras): number {
 /** Undefined when the value was never recorded. */
 const recorded = (value: number | null) => (value == null ? undefined : Number(value) || 0);
 
-const nameOf = (name: string) => getCanonicalName(stripSetSuffix(name));
+const names = new Map<string, string>();
+/** One name for every spelling of an exercise. Remembered, because the same few names repeat across thousands of sets. */
+function nameOf(name: string): string {
+  let known = names.get(name);
+  if (known === undefined) names.set(name, known = getCanonicalName(stripSetSuffix(name)));
+  return known;
+}
 
 /** Sets of sessions that never reached `exercises`. Some of those sessions were saved twice, so one per day is kept. */
 function uncopiedSets(rows: TimelineRows, dateOf: Map<string, string>): LoggedSet[] {

@@ -1,23 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { formatNumber } from '@/lib/dataroom/format';
 import { cn } from '@/lib/utils';
 
-interface RowProps {
+interface RowText {
   title: ReactNode;
   detail?: ReactNode;
   value?: ReactNode;
   valueDetail?: ReactNode;
   /** Small graphic between the text and the value. */
   graphic?: ReactNode;
-  to?: string;
-  onClick?: () => void;
 }
 
-/** One line of a list: what it is on the left, its number on the right. */
-export function Row({ title, detail, value, valueDetail, graphic, to, onClick }: RowProps) {
-  const content = (
+const ROW = 'flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left';
+
+function RowContent({ title, detail, value, valueDetail, graphic }: RowText) {
+  return (
     <>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{title}</span>
@@ -30,13 +29,30 @@ export function Row({ title, detail, value, valueDetail, graphic, to, onClick }:
           {valueDetail && <span className="type-caption mt-0.5 block tabular-nums">{valueDetail}</span>}
         </span>
       )}
-      {(to || onClick) && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
     </>
   );
-  const look = 'flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left';
-  if (to) return <Link to={to} className={cn(look, 'transition-colors hover:bg-muted/50')}>{content}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className={cn(look, 'transition-colors hover:bg-muted/50')}>{content}</button>;
-  return <div className={look}>{content}</div>;
+}
+
+/** One line of a list: what it is on the left, its number on the right. */
+export function Row({ to, onClick, ...text }: RowText & { to?: string; onClick?: () => void }) {
+  const arrow = <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />;
+  if (to) return <Link to={to} className={cn(ROW, 'transition-colors hover:bg-muted/50')}><RowContent {...text} />{arrow}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={cn(ROW, 'transition-colors hover:bg-muted/50')}><RowContent {...text} />{arrow}</button>;
+  return <div className={ROW}><RowContent {...text} /></div>;
+}
+
+/** A line that opens in place to show what is behind it. */
+export function OpenRow({ open, onToggle, children, ...text }: RowText & { open: boolean; onToggle: () => void; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle} className={cn(ROW, 'transition-colors hover:bg-muted/50')}>
+        <RowContent {...text} />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && <div id={id} className="border-t border-border bg-muted/40">{children}</div>}
+    </>
+  );
 }
 
 interface RowListProps<T> {

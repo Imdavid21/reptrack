@@ -12,6 +12,15 @@ export const DATAROOM_RANGE_DAYS: Record<DataroomRangeKey, number> = {
   '1Y': 365,
 };
 
+/** Completes "in the last …" and "than in the … before". */
+export const DATAROOM_RANGE_NAMES: Record<DataroomRangeKey, string> = {
+  '7D': '7 days',
+  '30D': '30 days',
+  '3M': '3 months',
+  '6M': '6 months',
+  '1Y': 'year',
+};
+
 export const DATAROOM_RANGE_OPTIONS: DataroomRangeKey[] = ['7D', '30D', '3M', '6M', '1Y'];
 const STORAGE_KEY = 'reptrack-dataroom-range';
 

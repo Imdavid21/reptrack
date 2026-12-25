@@ -62,6 +62,17 @@ export function nutrientPerDay(timeline: BodyTimeline, nutrient: Nutrient, span:
   return { value: coverage >= ENOUGH_MEALS ? perLoggedDay(amounts, counts, span) : null, coverage };
 }
 
+/** Less than this and two periods count as the same. */
+const SAME = 0.03;
+
+/** "17% more than in the 3 months before", or null when there is nothing to compare with. */
+export function comparedWith(value: number | null, before: number | null, period: string): string | null {
+  if (value === null || !before) return null;
+  const change = value / before - 1;
+  if (Math.abs(change) < SAME) return `about the same as in the ${period} before`;
+  return `${Math.round(Math.abs(change) * 100)}% ${change > 0 ? 'more' : 'less'} than in the ${period} before`;
+}
+
 /** "Dec 19 – 25", "Nov 28 – Dec 4", or "Fri, Dec 25" for a single day. */
 export function formatSpan(days: string[], { from, to }: Span): string {
   const start = parseDateKey(days[from]), end = parseDateKey(days[to]);

@@ -3,6 +3,7 @@ import { useReducedMotion } from 'framer-motion';
 import { Pause, Play } from 'lucide-react';
 import { LoadError, NothingLogged } from '@/components/dataroom/DataroomStates';
 import { Disclosure } from '@/components/dataroom/Disclosure';
+import { MuscleDetail, MuscleGrid } from '@/components/dataroom/MuscleGrid';
 import { Segmented } from '@/components/dataroom/Segmented';
 import { useBodyTimeline } from '@/hooks/useBodyTimeline';
 import { BODY_REGIONS, type BodyRegion } from '@/lib/avatar/bodyMesh';
@@ -14,7 +15,6 @@ import { BodyStage } from './BodyStage';
 import type { RingDays } from './bodyScene';
 import { LAYERS, readLayer } from './layers';
 import { LogGrid } from './LogGrid';
-import { MuscleGrid } from './MuscleGrid';
 import { TimeScrubber } from './TimeScrubber';
 import { easeInOut, easeOut, useAnimation } from './useAnimation';
 import { useBodyModel } from './useBodyModel';
@@ -94,10 +94,6 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
   const ghostOpacity = Math.min(1, Math.abs(shownKg - weight[againstToday ? last : 0]) / GHOST_KG) * (towardGoal ? Math.abs(1 - 2 * towardGoal) : 1);
 
   const ink = useMemo(() => inkAt(timeline, layer, date), [timeline, layer, date]);
-  const listInk = useMemo(() => {
-    const values = inkAt(timeline, layer, listDate);
-    return new Map(BODY_REGIONS.map((region, i) => [region, values[i]]));
-  }, [timeline, layer, listDate]);
   const ring = useMemo<RingDays>(() => ({ values: loggedPerDay(timeline), monthStarts: Uint8Array.from(days, key => (key.endsWith('-01') ? 1 : 0)) }), [timeline, days]);
   const waist = useMemo(() => {
     if (!model || !track) return null;
@@ -135,6 +131,24 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
   };
 
   const showFigure = useCallback(() => top.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }), [reduceMotion]);
+  // Every muscle as text, so nothing depends on seeing or reaching the 3D view. Kept while the body moves between days.
+  const muscles = useMemo(() => {
+    const shares = inkAt(timeline, layer, listDate);
+    const readings = new Map(BODY_REGIONS.map((region, i) => [region, { value: readLayer(timeline, layer, region, listDate).value, share: shares[i] }]));
+    return (
+      <MuscleGrid readings={readings} selected={selected} onSelect={setSelected}>
+        {selected && (
+          <MuscleDetail
+            region={selected}
+            figures={LAYERS.map(({ key }) => readLayer(timeline, key, selected, listDate))}
+            lifts={liftsAt(timeline, listDate, selected).slice(0, 5).map(({ exercise, sets, gain }) => ({ exercise, sets, change: gain }))}
+            onClose={() => setSelected(null)}
+            onShow={showFigure}
+          />
+        )}
+      </MuscleGrid>
+    );
+  }, [timeline, layer, listDate, selected, showFigure]);
   const reading = selected && readLayer(timeline, layer, selected, date);
   const legend = LAYERS.find(item => item.key === layer)?.legend(timeline);
   const dateLabel = towardGoal > 0.5 ? 'Goal' : formatFullDay(days[date]);
@@ -182,7 +196,7 @@ function BodyView({ timeline, model }: { timeline: BodyTimeline; model: BodyMode
             <Segmented label="What the lines show" options={LAYER_OPTIONS} value={layer} onChange={setLayer} />
             <p className="metric-context mt-2.5 flex items-center gap-2.5 text-pretty"><LineKey />{legend}</p>
           </div>
-          <MuscleGrid timeline={timeline} layer={layer} day={listDate} ink={listInk} selected={selected} onSelect={setSelected} onShow={showFigure} />
+          {muscles}
 
           <section aria-labelledby="week-title" className="pt-5">
             <h2 id="week-title" className="mb-3 text-xl font-bold">{listDate === last ? 'Last 7 days' : `7 days to ${formatDay(days[listDate])}`}</h2>

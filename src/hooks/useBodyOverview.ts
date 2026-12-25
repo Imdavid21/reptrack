@@ -7,6 +7,7 @@ import { useUserPreferences } from './useUserPreferences';
 import { useGoalHistory } from './useGoalHistory';
 import { useNextWorkout } from './useNextWorkout';
 import { localDateKey } from '@/lib/dateKey';
+import { fetchAllRows } from '@/lib/supabasePaging';
 import {
   computeBodyOverview,
   computeScoreSeries,
@@ -56,32 +57,29 @@ export function useBodyOverview(range?: BodyOverviewRange) {
     queryFn: async () => {
       if (!user) return null;
 
-      const [workoutsRes, mealsRes, waterRes, metricsRes] = await Promise.all([
-        supabase.from('workouts').select('date').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey),
-        supabase.from('meals').select('date, calories, protein').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey),
-        supabase.from('water_logs').select('timestamp, amount').eq('user_id', user.id).gte('timestamp', widenedFrom.toISOString()).lte('timestamp', to.toISOString()),
-        supabase.from('daily_metrics').select('date, sleep_hours, bodyweight').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey),
+      const [workouts, meals, water, metrics] = await Promise.all([
+        fetchAllRows((from, to) => supabase.from('workouts').select('date').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey).order('id').range(from, to)),
+        fetchAllRows((from, to) => supabase.from('meals').select('date, calories, protein').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey).order('id').range(from, to)),
+        fetchAllRows((start, end) => supabase.from('water_logs').select('timestamp, amount').eq('user_id', user.id).gte('timestamp', widenedFrom.toISOString()).lte('timestamp', to.toISOString()).order('id').range(start, end)),
+        fetchAllRows((from, to) => supabase.from('daily_metrics').select('date, sleep_hours, bodyweight').eq('user_id', user.id).gte('date', widenedFromKey).lte('date', toKey).order('id').range(from, to)),
       ]);
-
-      const firstError = workoutsRes.error || mealsRes.error || waterRes.error || metricsRes.error;
-      if (firstError) throw firstError;
 
       // Water logs come as timestamped entries (liters); bucket by local day.
       const waterByDay: Record<string, number> = {};
-      for (const log of waterRes.data ?? []) {
+      for (const log of water) {
         const day = localDateKey(new Date(log.timestamp as string));
         waterByDay[day] = (waterByDay[day] ?? 0) + (Number(log.amount) || 0);
       }
 
       return {
-        workoutDates: (workoutsRes.data ?? []).map(w => w.date as string),
-        meals: (mealsRes.data ?? []).map(m => ({
+        workoutDates: workouts.map(w => w.date as string),
+        meals: meals.map(m => ({
           date: m.date as string,
           calories: m.calories as number | null,
           protein: (m as { protein?: number | null }).protein ?? null,
         })),
         waterByDay,
-        metrics: (metricsRes.data ?? []).map(m => ({
+        metrics: metrics.map(m => ({
           date: m.date as string,
           sleep_hours: m.sleep_hours as number | null,
           bodyweight: m.bodyweight as number | null,

@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { BODY_REGIONS } from '@/lib/avatar/bodyMesh';
 import { BarList } from './Bars';
 import { MetricExplorer, type Metric } from './MetricExplorer';
-import { Row, RowList } from './Rows';
+import { MuscleDetail, MuscleGrid } from './MuscleGrid';
+import { OpenRow, Row, RowList } from './Rows';
 import { TimeChart, type ChartMark } from './TimeChart';
 
 const DAYS = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2030, 0, 1 + i)).toISOString().slice(0, 10));
@@ -110,9 +112,43 @@ describe('lists', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
   });
 
+  it('open a row in place', () => {
+    const onToggle = vi.fn();
+    const row = (open: boolean) => <OpenRow title="Dec 24" value="2,150 kcal" open={open} onToggle={onToggle}>Lunch</OpenRow>;
+    const { rerender } = render(row(false));
+    expect(screen.queryByText('Lunch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Dec 24/, expanded: false }));
+    expect(onToggle).toHaveBeenCalledOnce();
+    rerender(row(true));
+    expect(document.getElementById(screen.getByRole('button', { expanded: true }).getAttribute('aria-controls') as string)).toHaveTextContent('Lunch');
+  });
+
   it('write out every bar', () => {
     render(<BarList label="Sets" bars={[{ label: 'Lats', value: 4, text: '4 / 11', target: 11 }, { label: 'Calves', value: null, text: 'none' }]} />);
     expect(screen.getByRole('row', { name: /Lats/ })).toHaveTextContent('4 / 11');
     expect(screen.getByRole('row', { name: /Calves/ })).toHaveTextContent('none');
+  });
+});
+
+describe('muscle grid', () => {
+  const readings = new Map(BODY_REGIONS.map(region => [region, { value: '4 / 11', share: 4 / 11 }]));
+
+  it('lists every muscle and opens one in place, with links to its lifts', () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(<MuscleGrid readings={readings} selected={null} onSelect={onSelect} />);
+    expect(screen.getAllByRole('button')).toHaveLength(BODY_REGIONS.length);
+    fireEvent.click(screen.getByRole('button', { name: /^Lats/ }));
+    expect(onSelect).toHaveBeenLastCalledWith('Lats');
+    rerender(
+      <MemoryRouter>
+        <MuscleGrid readings={readings} selected="Lats" onSelect={onSelect}>
+          <MuscleDetail region="Lats" figures={[]} lifts={[{ exercise: 'Lat Pulldown', sets: 3, change: 0.12 }]} onClose={() => onSelect(null)} />
+        </MuscleGrid>
+      </MemoryRouter>,
+    );
+    const detail = within(screen.getByRole('region', { name: 'Lats details' }));
+    expect(detail.getByRole('link', { name: /Lat Pulldown.*3 sets.*\+12%/ })).toHaveAttribute('href', '/app/dataroom/exercise/Lat%20Pulldown');
+    fireEvent.click(detail.getByRole('button', { name: 'Close' }));
+    expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 });
