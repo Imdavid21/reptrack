@@ -65,11 +65,34 @@ describe('fitting a body', () => {
   });
 
   it('reads the logged centimetres on its own tape', () => {
-    const girths = { waist: 86, chest: 103, armLeft: 36, armRight: 35, calfLeft: 38.5, calfRight: 38 };
+    const girths = {
+      waist: 86, chest: 103, neck: 39, armLeft: 36, armRight: 35, forearmLeft: 29.5, forearmRight: 29, wrist: 17.5,
+      thighLeft: 58, thighRight: 57, calfLeft: 38.5, calfRight: 38,
+    };
     const shape = fitBody(model, { ...person, girths });
     const measured = model.measure(shape, person.heightCm);
     for (const girth of GIRTHS) expect(Math.abs(measured[girth] - girths[girth]), girth).toBeLessThan(0.2);
     expect(model.volume(shape, person.heightCm)).toBeCloseTo(bodyVolume(82, 18), 1);
+  });
+
+  it('leaves alone what was not measured', () => {
+    const plain = model.measure(fitBody(model, person), person.heightCm);
+    const shape = fitBody(model, { ...person, girths: { forearmLeft: plain.forearmLeft + 3, neck: plain.neck + 2 } });
+    const measured = model.measure(shape, person.heightCm);
+    expect(measured.forearmLeft).toBeCloseTo(plain.forearmLeft + 3, 0);
+    expect(measured.neck).toBeCloseTo(plain.neck + 2, 0);
+    for (const girth of ['forearmRight', 'armLeft', 'wrist', 'thighLeft', 'calfLeft'] as const) expect(Math.abs(measured[girth] - plain[girth]), girth).toBeLessThan(0.5);
+  });
+
+  it('lays each tape where a person would', () => {
+    const tape = model.measure(average, 175);
+    const between = (girth: keyof typeof tape, low: number, high: number) => { expect(tape[girth], girth).toBeGreaterThan(low); expect(tape[girth], girth).toBeLessThan(high); };
+    between('neck', 33, 40);
+    between('forearmLeft', 23, 29);
+    between('wrist', 14, 18);
+    between('thighLeft', 48, 60);
+    expect(tape.wrist).toBeLessThan(tape.forearmLeft);
+    expect(tape.forearmLeft).toBeLessThan(tape.armLeft + 2);
   });
 
   it('keeps left and right apart', () => {

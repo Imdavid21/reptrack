@@ -12,7 +12,9 @@ import { CM_PER_INCH, readNumber, readTape, TAPE_FIELDS, type TapeField, type Ta
 import { toast } from '@/lib/toast';
 
 const TAPE_LABELS: Record<TapeField, string> = {
-  waist_cm: 'Waist', chest_cm: 'Chest', upper_arm_left_cm: 'Left arm', upper_arm_right_cm: 'Right arm', calf_left_cm: 'Left calf', calf_right_cm: 'Right calf',
+  waist_cm: 'Waist', chest_cm: 'Chest', upper_arm_left_cm: 'Left arm', upper_arm_right_cm: 'Right arm',
+  forearm_left_cm: 'Left forearm', forearm_right_cm: 'Right forearm', thigh_left_cm: 'Left thigh', thigh_right_cm: 'Right thigh',
+  calf_left_cm: 'Left calf', calf_right_cm: 'Right calf', neck_cm: 'Neck', wrist_cm: 'Wrist',
 };
 const KNEE_LABELS = { knee_to_wall_left_cm: 'Left', knee_to_wall_right_cm: 'Right' } as const;
 type KneeField = keyof typeof KNEE_LABELS;

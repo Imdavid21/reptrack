@@ -256,7 +256,10 @@ function readCheckin(row: TimelineInput['checkins'][number], at: (date: string) 
   const girths: Partial<Girths> = {
     waist: read(tape.waist_cm), chest: read(tape.chest_cm),
     armLeft: read(tape.upper_arm_left_cm), armRight: read(tape.upper_arm_right_cm),
+    forearmLeft: read(tape.forearm_left_cm), forearmRight: read(tape.forearm_right_cm),
+    thighLeft: read(tape.thigh_left_cm), thighRight: read(tape.thigh_right_cm),
     calfLeft: read(tape.calf_left_cm), calfRight: read(tape.calf_right_cm),
+    neck: read(tape.neck_cm), wrist: read(tape.wrist_cm),
   };
   const bodyFatPercent = read(row.bodyFatPercent) ?? null;
   if (day < 0 || (bodyFatPercent === null && Object.values(girths).every(value => value === undefined))) return null;

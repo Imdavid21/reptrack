@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TAPE_FIELDS } from '@/lib/physique';
 import { MeasurementsSheet } from './MeasurementsSheet';
 
 type Row = Record<string, unknown>;
@@ -70,7 +71,8 @@ describe('body measurements', () => {
     type('Chest (cm)', '');
     save();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(db.writes).toEqual([['update', 'physique_checkins', { waist_cm: 83.8, chest_cm: null, upper_arm_left_cm: null, upper_arm_right_cm: null, calf_left_cm: null, calf_right_cm: null, body_fat_percentage: null }]]);
+    const untouched = Object.fromEntries(TAPE_FIELDS.map(field => [field, null]));
+    expect(db.writes).toEqual([['update', 'physique_checkins', { ...untouched, waist_cm: 83.8, body_fat_percentage: null }]]);
   });
 
   it('stays open with what was typed when it cannot be saved', async () => {

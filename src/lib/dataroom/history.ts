@@ -160,7 +160,10 @@ const formatSleep = (hours: number) => formatMinutes(hours * 60);
 const formatKm = (km: number) => `${formatNumber(km, 2)} km`;
 const activityName = (type: string) => type.replace(/_/g, ' ') || 'activity';
 
-const GIRTHS = { waist: 'waist', chest: 'chest', armLeft: 'left arm', armRight: 'right arm', calfLeft: 'left calf', calfRight: 'right calf' };
+const GIRTHS = {
+  waist: 'waist', chest: 'chest', armLeft: 'left arm', armRight: 'right arm', forearmLeft: 'left forearm', forearmRight: 'right forearm',
+  thighLeft: 'left thigh', thighRight: 'right thigh', calfLeft: 'left calf', calfRight: 'right calf', neck: 'neck', wrist: 'wrist',
+};
 
 function describeCheckin({ girths, bodyFatPercent }: MeasuredCheckin): string {
   const sizes = Object.entries(GIRTHS).flatMap(([part, label]) => (girths[part] ? [`${label} ${formatNumber(girths[part], 1)} cm`] : []));

@@ -89,7 +89,7 @@ export function useBodyTimeline() {
     ...options,
     queryKey: ['dataroom-physique', user?.id, 'timeline'],
     queryFn: () => fetchAllRows<TimelineRows['checkins'][number]>((from, to) => supabase.from('physique_checkins')
-      .select('checkin_date,body_fat_percentage,waist_cm,chest_cm,upper_arm_left_cm,upper_arm_right_cm,calf_left_cm,calf_right_cm')
+      .select('checkin_date,body_fat_percentage,waist_cm,chest_cm,upper_arm_left_cm,upper_arm_right_cm,forearm_left_cm,forearm_right_cm,thigh_left_cm,thigh_right_cm,calf_left_cm,calf_right_cm,neck_cm,wrist_cm')
       .eq('user_id', userId).order('checkin_date').range(from, to)),
   });
 

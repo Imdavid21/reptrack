@@ -2,7 +2,7 @@
  * Turns scale and tape readings into a body.
  *
  * The figure is solved, not styled: its volume matches the logged weight at the estimated body density, and a tape
- * laid around its waist, chest, arms and calves reads the logged centimetres.
+ * laid around its neck, chest, waist, arms, wrists, thighs and calves reads the logged centimetres.
  */
 import { enclosedVolume, type BodyCage, type Subdivision, type TapeName } from './bodyMesh';
 
@@ -13,8 +13,14 @@ export interface ShapeParams {
   weight: number;
   waist: number;
   chest: number;
+  neck: number;
   armLeft: number;
   armRight: number;
+  forearmLeft: number;
+  forearmRight: number;
+  wrist: number;
+  thighLeft: number;
+  thighRight: number;
   calfLeft: number;
   calfRight: number;
   /** 0 hidden, 1 clearly visible. */
@@ -23,21 +29,28 @@ export interface ShapeParams {
   definition: number;
 }
 
-export const GIRTHS = ['waist', 'chest', 'armLeft', 'armRight', 'calfLeft', 'calfRight'] as const;
-export type Girth = (typeof GIRTHS)[number];
+/** Each tape reading, the morph that answers it and the side it is taken on. Wide parts come first, so the parts next to them settle on top. */
+const GIRTH_MORPH = {
+  waist: { morph: 'waist', side: 'both' },
+  chest: { morph: 'chest', side: 'both' },
+  neck: { morph: 'neck', side: 'both' },
+  armLeft: { morph: 'arm', side: 'left' },
+  armRight: { morph: 'arm', side: 'right' },
+  forearmLeft: { morph: 'forearm', side: 'left' },
+  forearmRight: { morph: 'forearm', side: 'right' },
+  wrist: { morph: 'wrist', side: 'both' },
+  thighLeft: { morph: 'thigh', side: 'left' },
+  thighRight: { morph: 'thigh', side: 'right' },
+  calfLeft: { morph: 'calf', side: 'left' },
+  calfRight: { morph: 'calf', side: 'right' },
+} as const satisfies Record<string, { morph: TapeName; side: 'both' | 'left' | 'right' }>;
+
+export type Girth = keyof typeof GIRTH_MORPH;
+export const GIRTHS = Object.keys(GIRTH_MORPH) as Girth[];
 export type Girths = Record<Girth, number>;
 export type TapeOffsets = Pick<ShapeParams, Girth>;
 
-export const NO_OFFSETS: TapeOffsets = { waist: 0, chest: 0, armLeft: 0, armRight: 0, calfLeft: 0, calfRight: 0 };
-
-const GIRTH_MORPH: Record<Girth, { morph: 'waist' | 'chest' | 'arm' | 'calf'; side: 'both' | 'left' | 'right' }> = {
-  waist: { morph: 'waist', side: 'both' },
-  chest: { morph: 'chest', side: 'both' },
-  armLeft: { morph: 'arm', side: 'left' },
-  armRight: { morph: 'arm', side: 'right' },
-  calfLeft: { morph: 'calf', side: 'left' },
-  calfRight: { morph: 'calf', side: 'right' },
-};
+export const NO_OFFSETS = Object.fromEntries(GIRTHS.map(girth => [girth, 0])) as TapeOffsets;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
@@ -161,7 +174,7 @@ export function createBodyModel(cage: BodyCage, surface: Subdivision): BodyModel
     }
     return out;
   };
-  const tapes = { waist: tapePoints('waist'), chest: tapePoints('chest'), arm: tapePoints('arm'), calf: tapePoints('calf') };
+  const tapes = new Map([...new Set(GIRTHS.map(girth => GIRTH_MORPH[girth].morph))].map(name => [name, tapePoints(name)]));
 
   const lay = (points: TapePoint[], weights: { name: string; amount: number }[]) => tapeLength(points.map(({ base, morphs }) => {
     let [x, y] = base;
@@ -187,14 +200,10 @@ export function createBodyModel(cage: BodyCage, surface: Subdivision): BodyModel
       const weights = morphWeights(shape);
       const left = weights.map(({ name, left: amount }) => ({ name, amount }));
       const right = weights.map(({ name, right: amount }) => ({ name, amount }));
-      return {
-        waist: lay(tapes.waist, left) * cm,
-        chest: lay(tapes.chest, left) * cm,
-        armLeft: lay(tapes.arm, left) * cm,
-        armRight: lay(tapes.arm, right) * cm,
-        calfLeft: lay(tapes.calf, left) * cm,
-        calfRight: lay(tapes.calf, right) * cm,
-      };
+      return Object.fromEntries(GIRTHS.map(girth => {
+        const { morph, side } = GIRTH_MORPH[girth];
+        return [girth, lay(tapes.get(morph) as TapePoint[], side === 'right' ? right : left) * cm];
+      })) as Girths;
     },
     volume(shape, heightCm) {
       const cm = heightCm / height;
@@ -290,7 +299,7 @@ export function fitBody(model: BodyModel, target: BodyTarget): ShapeParams {
   };
 
   solveWeight();
-  for (let round = 0; round < (measured.length ? 6 : 0); round++) {
+  for (let round = 0; round < (measured.length ? 10 : 0); round++) {
     const now = model.measure(shape, heightCm);
     let worst = 0;
     for (const girth of measured) {

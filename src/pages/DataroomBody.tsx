@@ -93,7 +93,8 @@ function describeOutlook(current: number, goalKg: number, recent: WeightChange):
 }
 
 const TAPE = [
-  ['waist', 'Waist'], ['chest', 'Chest'], ['armLeft', 'Left arm'], ['armRight', 'Right arm'], ['calfLeft', 'Left calf'], ['calfRight', 'Right calf'],
+  ['waist', 'Waist'], ['chest', 'Chest'], ['armLeft', 'Left arm'], ['armRight', 'Right arm'], ['forearmLeft', 'Left forearm'], ['forearmRight', 'Right forearm'],
+  ['thighLeft', 'Left thigh'], ['thighRight', 'Right thigh'], ['calfLeft', 'Left calf'], ['calfRight', 'Right calf'], ['neck', 'Neck'], ['wrist', 'Wrist'],
 ] as const;
 
 function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline }) {
@@ -112,7 +113,7 @@ function Measurements({ timeline: { checkins, days } }: { timeline: BodyTimeline
   ].filter(row => row.reading);
   const inches = checkins.filter(checkin => checkin.convertedFromInches);
   return (
-    <Section title="Measurements" className="lg:row-span-2" note={rows.length ? undefined : 'Measure your waist, chest, arms and calves to follow them here. Your 3D body takes its shape from them.'} action={{ label: 'Add measurements', onClick: () => setIsMeasuring(true) }}>
+    <Section title="Measurements" className="lg:row-span-2" note={rows.length ? undefined : 'Measure your waist, chest, arms and legs to follow them here. Your 3D body takes its shape from them.'} action={{ label: 'Add measurements', onClick: () => setIsMeasuring(true) }}>
       {rows.length > 0 && (
         <div className="surface-card divide-y divide-border">
           {rows.map(({ label, reading }) => reading && <Row key={label} title={label} detail={reading.date} value={reading.value} valueDetail={reading.change} />)}

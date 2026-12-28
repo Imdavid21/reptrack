@@ -177,7 +177,10 @@ function collectMorphs() {
       if (name) out[name] = target(`macrodetails/universal-male-young-${muscle}muscle-${weight}weight`);
     }
   }
-  const tapes = { waist: 'torso/measure-waist-circ', chest: 'torso/measure-bust-circ', arm: 'arms/measure-upperarm-circ', calf: 'legs/measure-calf-circ' };
+  const tapes = {
+    waist: 'torso/measure-waist-circ', chest: 'torso/measure-bust-circ', arm: 'arms/measure-upperarm-circ', calf: 'legs/measure-calf-circ',
+    thigh: 'legs/measure-thigh-circ', forearm: 'arms/l-lowerarm-muscle', wrist: 'hands/measure-wrist-circ', neck: 'neck/measure-neck-circ',
+  };
   for (const [name, file] of Object.entries(tapes)) {
     out[`${name}+`] = target(`${file}-incr`);
     out[`${name}-`] = target(`${file}-decr`);
@@ -220,8 +223,10 @@ function writeAsset() {
 
   const at = (bone, end) => transformPoint(pose.world(bone), pose.joint(bone, end));
   const mix = (a, b, t) => a.map((value, k) => value + (b[k] - value) * t);
-  const shoulder = at('upperarm01.L'), elbow = at('lowerarm01.L');
+  const shoulder = at('upperarm01.L'), elbow = at('lowerarm01.L'), wrist = at('wrist.L');
   const upperArmAxis = elbow.map((value, k) => value - shoulder[k]);
+  const forearmAxis = wrist.map((value, k) => value - elbow[k]);
+  const neck = at('neck01'), head = at('head');
   const header = {
     version: 1,
     vertices: kept.length,
@@ -239,6 +244,9 @@ function writeAsset() {
       calf: { part: 2, point: [0, -4.75, 0], normal: [0, 1, 0] },
       thigh: { part: 2, point: [0, -.75, 0], normal: [0, 1, 0] },
       hips: { part: -1, point: [0, .75, 0], normal: [0, 1, 0] },
+      forearm: { part: 1, point: mix(elbow, wrist, .22), normal: forearmAxis },
+      wrist: { part: 1, point: mix(elbow, wrist, .93), normal: forearmAxis },
+      neck: { part: 0, point: mix(neck, head, .3), normal: head.map((value, k) => value - neck[k]) },
     },
     sections,
   };

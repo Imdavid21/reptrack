@@ -1092,12 +1092,18 @@ export type Database = {
           checkin_date: string
           chest_cm: number | null
           created_at: string
+          forearm_left_cm: number | null
+          forearm_right_cm: number | null
           id: string
+          neck_cm: number | null
           photo_paths: NonNullable<Json>
+          thigh_left_cm: number | null
+          thigh_right_cm: number | null
           upper_arm_left_cm: number | null
           upper_arm_right_cm: number | null
           user_id: string
           waist_cm: number | null
+          wrist_cm: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1108,12 +1114,18 @@ export type Database = {
           checkin_date?: string
           chest_cm?: number | null
           created_at?: string
+          forearm_left_cm?: number | null
+          forearm_right_cm?: number | null
           id?: string
+          neck_cm?: number | null
           photo_paths?: NonNullable<Json>
+          thigh_left_cm?: number | null
+          thigh_right_cm?: number | null
           upper_arm_left_cm?: number | null
           upper_arm_right_cm?: number | null
           user_id: string
           waist_cm?: number | null
+          wrist_cm?: number | null
         }
         Update: {
           body_fat_percentage?: number | null
@@ -1123,12 +1135,18 @@ export type Database = {
           checkin_date?: string
           chest_cm?: number | null
           created_at?: string
+          forearm_left_cm?: number | null
+          forearm_right_cm?: number | null
           id?: string
+          neck_cm?: number | null
           photo_paths?: NonNullable<Json>
+          thigh_left_cm?: number | null
+          thigh_right_cm?: number | null
           upper_arm_left_cm?: number | null
           upper_arm_right_cm?: number | null
           user_id?: string
           waist_cm?: number | null
+          wrist_cm?: number | null
         }
         Relationships: []
       }

@@ -13,7 +13,7 @@ export const BODY_REGIONS = [
 ] as const;
 export type BodyRegion = (typeof BODY_REGIONS)[number];
 
-export type TapeName = 'waist' | 'chest' | 'arm' | 'calf' | 'thigh' | 'hips';
+export type TapeName = 'waist' | 'chest' | 'arm' | 'calf' | 'thigh' | 'hips' | 'forearm' | 'wrist' | 'neck';
 export interface TapePlane { part: number; point: [number, number, number]; normal: [number, number, number] }
 
 export interface BodyCage {
