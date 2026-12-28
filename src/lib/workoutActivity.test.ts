@@ -13,6 +13,13 @@ describe('workout activity identity', () => {
     expect(update.mock.results[0].value.eq).toHaveBeenCalledWith('id', 'original-burn');
     expect(insert).not.toHaveBeenCalled();
   });
+  it('stores whole calories and minutes, which is all the table accepts', async () => {
+    const insert = vi.fn(async () => ({ error: null }));
+    const lookup: any = { eq: vi.fn(() => lookup), maybeSingle: vi.fn(async () => ({ data: null, error: null })) };
+    const db = { from: vi.fn(() => ({ select: () => lookup, insert })) };
+    await saveWorkoutActivity(db, { user_id: 'owner', activity_type: 'workout:a', duration_minutes: 61.4, calories: 412.6 });
+    expect(insert).toHaveBeenCalledWith({ user_id: 'owner', activity_type: 'workout:a', duration_minutes: 61, calories: 413 });
+  });
   it('rejects nonfinite and excessive durations', () => {
     expect(validWorkoutMinutes(Infinity)).toBe(0);
     expect(validWorkoutMinutes(5736)).toBe(0);

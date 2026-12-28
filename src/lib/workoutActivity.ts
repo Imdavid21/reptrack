@@ -6,7 +6,10 @@ export function validWorkoutMinutes(value: unknown): number {
 }
 
 /** Preserve the activity ID when a workout moves to another date. */
-export async function saveWorkoutActivity(db: any, payload: Record<string, any>, retry = true): Promise<void> {
+export async function saveWorkoutActivity(db: any, given: Record<string, any>, retry = true): Promise<void> {
+  // The table stores whole calories and minutes; a decimal is refused, which would leave a queued change stuck forever.
+  const payload = { ...given };
+  for (const field of ['calories', 'duration_minutes']) if (Number.isFinite(payload[field])) payload[field] = Math.round(payload[field]);
   const { data, error } = await db.from('calorie_burns').select('id')
     .eq('user_id', payload.user_id).eq('source', 'workout')
     .eq('activity_type', payload.activity_type).maybeSingle();
