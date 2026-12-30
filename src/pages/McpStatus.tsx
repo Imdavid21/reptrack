@@ -10,7 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/lib/toast';
 
 const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`;
-const writeTools = ['log_meal','update_meal','log_water','log_workout','update_workout','log_activity','update_activity','set_workout_trigger','cancel_workout_trigger','send_coach_note'];
+const writeTools = ['log_meal','update_meal','log_water','log_workout','update_workout','log_activity','update_activity','set_workout_trigger','cancel_workout_trigger'];
 const tools = ['get_fitness_profile','get_bodyweight_history','get_workouts','get_exercise_history','get_training_summary','get_nutrition','get_sleep','get_activity','get_progress_summary','get_recent_fitness_data','get_live_workout','list_workout_triggers'];
 
 export default function McpStatus() {

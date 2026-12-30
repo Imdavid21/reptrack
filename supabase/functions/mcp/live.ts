@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Live-session MCP surface: lets an assistant read the workout that is happening
- * right now and leave in-session cues (triggers) or a coach note. Nothing here
+ * right now and leave in-session cues (triggers). Nothing here
  * mutates historical workout rows; the live table is a mirror of the client's
  * in-progress session.
  */
@@ -71,7 +71,6 @@ export async function getLiveWorkout(db: Client) {
     completed_sets: row!.completed_sets,
     total_sets: row!.total_sets,
     total_volume: row!.total_volume,
-    coach_note: row!.coach_note,
     exercises,
   }, {
     live: true,
@@ -123,13 +122,4 @@ export async function cancelWorkoutTrigger(db: Client, userId: string, args: Arg
   const row = await run<any>("trigger_cancel", () => db.from("workout_triggers").update({ status: "cancelled" }).eq("id", id).eq("user_id", userId).select().maybeSingle());
   if (!row) throw new Error("TRIGGER_NOT_FOUND");
   return envelope({ trigger_id: row.id, status: row.status }, { action: "trigger_cancelled" });
-}
-
-export async function sendCoachNote(db: Client, args: Args) {
-  const note = String(args.note ?? "").trim().slice(0, 500);
-  if (!note) throw new Error("MISSING_NOTE");
-  const row = await liveRow(db);
-  if (!isLive(row)) throw new Error("NO_ACTIVE_SESSION");
-  const saved = await run<any>("coach_note", () => db.from("live_workout_sessions").update({ coach_note: note, coach_note_at: new Date().toISOString() }).eq("id", row!.id).select().single());
-  return envelope({ session_id: saved.id, coach_note: saved.coach_note }, { action: "coach_note_sent" });
 }

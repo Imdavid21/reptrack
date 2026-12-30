@@ -45,9 +45,7 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
   const { user } = useAuth();
   const [triggers, setTriggers] = useState<WorkoutTrigger[]>([]);
   const [cue, setCue] = useState<WorkoutTrigger | null>(null);
-  const [coachNote, setCoachNote] = useState<string | null>(null);
   const seen = useRef<Set<string>>(new Set());
-  const dismissedNote = useRef<string | null>(null);
   const lastPayload = useRef<string>('');
   // Once a session is ended, a late tick must not republish it as active.
   const endedRef = useRef(false);
@@ -101,20 +99,6 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     });
   }, [user, active, input]);
 
-  // Pull any coach note the assistant pushed into the live row.
-  useEffect(() => {
-    if (!user || !active) return;
-    let cancelled = false;
-    const poll = async () => {
-      const { data } = await supabase.from('live_workout_sessions').select('coach_note').eq('user_id', user.id).maybeSingle();
-      const note = (data as { coach_note?: string | null } | null)?.coach_note ?? null;
-      if (!cancelled && note && note !== dismissedNote.current) setCoachNote(note);
-    };
-    poll();
-    const id = window.setInterval(poll, 20_000);
-    return () => { cancelled = true; window.clearInterval(id); };
-  }, [user, active]);
-
   // Evaluate cues after every state change.
   useEffect(() => {
     if (!active || cue || !triggers.length) return;
@@ -135,12 +119,6 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     setCue(null);
   }, [cue]);
 
-  const dismissNote = useCallback(() => {
-    dismissedNote.current = coachNote;
-    setCoachNote(null);
-    if (user) void supabase.from('live_workout_sessions').update({ coach_note: null }).eq('user_id', user.id);
-  }, [coachNote, user]);
-
   const endSession = useCallback(async () => {
     if (!user) return;
     endedRef.current = true;
@@ -149,5 +127,5 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     lastPayload.current = '';
   }, [user]);
 
-  return { cue, coachNote, dismissCue, dismissNote, endSession };
+  return { cue, dismissCue, endSession };
 }

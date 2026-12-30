@@ -17,7 +17,7 @@ export const WRITE_TOOLS = [
   "log_meal", "update_meal", "log_water",
   "log_workout", "update_workout",
   "log_activity", "update_activity",
-  "set_workout_trigger", "cancel_workout_trigger", "send_coach_note",
+  "set_workout_trigger", "cancel_workout_trigger",
   "log_physique_checkin", "update_physique_checkin",
   "create_planned_workout", "update_planned_workout", "delete_planned_workout", "complete_planned_workout",
   "delete_meal", "delete_activity", "delete_workout", "undo_last_write",
