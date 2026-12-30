@@ -106,7 +106,7 @@ describe('progress since last time', () => {
 });
 
 it('adds up the load that was moved, without holds', () => {
-  expect(liftedKg([{ name: 'Leg Press', sets: [set(100, 10), set(120, 5)] }, { name: 'Plank', sets: [set(10, 60)] }, { name: 'Dips', sets: [set(0, 20)] }])).toBe(1600);
+  expect(liftedKg([{ name: 'Leg Press', sets: [set(100, 10), set(120, 5)] }, { name: 'Plank', sets: [set(10, 60)] }, { name: 'Dips', sets: [set(0, 20)] }], 70)).toBe(1600);
 });
 
 describe('the sum of it', () => {
@@ -121,6 +121,7 @@ describe('the sum of it', () => {
     expect(summariseLifts(reviewLifts([lift('Leg Press', 0)], before, 80))).toMatch(/Nothing here can be measured/);
   });
   it('writes differences with their unit', () => {
-    expect([formatDifference(33, 'min'), formatDifference(-425.4, 'kg'), formatDifference(0.2), formatDifference(2)]).toEqual(['+33 min', '−425 kg', 'Same', '+2']);
+    expect([formatDifference(33, 'Dec 4', 'min'), formatDifference(-425.4, 'Dec 4', 'kg'), formatDifference(0.2, 'Dec 4'), formatDifference(2, 'Dec 4'), formatDifference(-5, 'Dec 4')])
+      .toEqual(['33 min more than Dec 4', '425 kg less than Dec 4', 'Same as Dec 4', '2 more than Dec 4', '5 fewer than Dec 4']);
   });
 });

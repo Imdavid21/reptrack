@@ -1,7 +1,7 @@
 /** Reading one workout against everything that was done before it. */
 import { countedLoad, liftKind, setStrength, type LiftKind } from './avatar/timeline';
 import { exerciseOf, readNumber, type TimelineRows } from './avatar/timelineRows';
-import { formatChange, formatNumber, formatSigned, plural } from './dataroom/format';
+import { formatChange, formatNumber, plural } from './dataroom/format';
 import { formatHold, formatSet } from './dataroom/lifts';
 import { stripSetSuffix } from './exerciseClassification';
 import { getPrTransferability } from './exerciseRelationships';
@@ -172,10 +172,22 @@ function difference(kind: LiftKind, now: DoneSet | undefined, then: DoneSet | un
 }
 
 /** Kilos moved in total: load times repetitions. Holds and moves without a load add nothing. */
-export const liftedKg = (lifts: DoneLift[]) => lifts.reduce((sum, lift) => (liftKind(lift.name) === 'timed' ? sum : sum + lift.sets.reduce((kg, set) => kg + set.weight * set.reps, 0)), 0);
+export const liftedKg = (lifts: DoneLift[], bodyweight: number) => lifts.reduce((sum, lift) => {
+  const kind = liftKind(lift.name);
+  return kind === 'timed' ? sum : sum + lift.sets.reduce((kg, set) => kg + countedLoad(kind, set.weight, bodyweight) * set.reps, 0);
+}, 0);
 
-/** "+33 min", "−425 kg", "Same" */
-export const formatDifference = (amount: number, unit = '') => (Math.round(amount) ? `${formatSigned(Math.round(amount), 0)}${unit && ` ${unit}`}` : 'Same');
+/** "24 min less than Dec 22", "5 fewer than Dec 22", "Same as Dec 22" */
+export function formatDifference(amount: number, then: string, unit = ''): string {
+  const by = Math.round(amount);
+  if (!by) return `Same as ${then}`;
+  const size = `${formatNumber(Math.abs(by))}${unit && ` ${unit}`}`;
+  return `${size} ${by > 0 ? 'more' : unit ? 'less' : 'fewer'} than ${then}`;
+}
+
+/** The exercises of the earlier workout that this one did not have: most of why its totals differ. */
+export const onlyIn = (earlier: DoneWorkout, names: string[]) =>
+  earlier.lifts.map(lift => lift.name).filter(name => !names.some(other => isSameExercise(name, other)));
 
 /** "Since last time: 4 up, 1 the same, 3 down. 2 new bests." */
 export function summariseLifts(lifts: LiftReview[]): string {
