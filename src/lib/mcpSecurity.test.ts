@@ -9,19 +9,19 @@ describe('MCP tool policy', () => {
     expect(APPROVED_TOOLS).toEqual([
       'get_fitness_profile','get_bodyweight_history','get_workouts','get_exercise_history',
       'get_training_summary','get_nutrition','get_sleep','get_activity',
-      'get_progress_summary','get_recent_fitness_data','get_live_workout','list_workout_triggers',
+      'get_progress_summary','get_recent_fitness_data','get_live_workout',
       'get_advanced_snapshot','get_progression_autopilot','get_cut_control','get_weak_point_radar',
       'get_weekly_coach_review','get_goal_runway','get_advanced_config','list_coach_events',
       'get_physique_checkins','get_workout_context','get_day_summary','get_energy_balance',
     ]);
-    expect(APPROVED_TOOLS.every(name => name.startsWith('get_') || name === 'list_workout_triggers' || name === 'list_coach_events')).toBe(true);
+    expect(APPROVED_TOOLS.every(name => name.startsWith('get_') || name === 'list_coach_events')).toBe(true);
   });
 
   it('limits writes to logs, planned workouts, coaching actions and undoable single-record deletes', () => {
     expect(WRITE_TOOLS).toEqual([
       'log_meal','update_meal','log_water',
       'log_workout','update_workout',
-      'log_activity','update_activity','set_workout_trigger','cancel_workout_trigger',
+      'log_activity','update_activity',
       'log_physique_checkin','update_physique_checkin',
       'create_planned_workout','update_planned_workout','delete_planned_workout','complete_planned_workout',
       'delete_meal','delete_activity','delete_workout','undo_last_write',

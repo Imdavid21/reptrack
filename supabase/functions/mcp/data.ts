@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { getLiveWorkout, listWorkoutTriggers } from "./live.ts";
+import { getLiveWorkout } from "./live.ts";
 import { average, assertDateRange, categorizeDbError, classifyMuscle, localDayBounds, movingAverage7, round, setMetrics, withRetry } from "./core.ts";
 import { ADVANCED_TOOL_NAMES, executeAdvancedTool } from "./advanced.ts";
 
@@ -46,7 +46,6 @@ async function workoutRows(db: Client, start: string, end: string, limit = 50, f
 export async function executeTool(name: string, args: Args, db: Client) {
   const p = await prefs(db), timezone = p.timezone || "Asia/Kolkata";
   if (name === "get_live_workout") return { ...(await getLiveWorkout(db)), timezone };
-  if (name === "list_workout_triggers") return { ...(await listWorkoutTriggers(db, args)), timezone };
   if ((ADVANCED_TOOL_NAMES as readonly string[]).includes(name)) return await executeAdvancedTool(name, args, db, timezone);
 
   if (name === "get_fitness_profile") {

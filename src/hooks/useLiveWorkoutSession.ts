@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { evaluateTriggers, type SessionSnapshot, type WorkoutTrigger } from '@/lib/workoutTriggers';
 import type { WorkoutExercise } from '@/hooks/useWorkouts';
 
 interface LivePublishInput {
@@ -21,16 +20,12 @@ const num = (value: unknown) => {
   return Number.isFinite(n) ? n : null;
 };
 
-function snapshotOf(input: LivePublishInput): SessionSnapshot & { completedSets: number; totalSets: number; totalVolume: number } {
+function snapshotOf(input: LivePublishInput) {
   const sets = input.exercises.flatMap(ex => ex.sets.map(set => ({ ...set, exercise: ex.name })));
   const done = sets.filter(set => set.completed);
-  const last = done[done.length - 1];
   const totalVolume = done.reduce((sum, set) => sum + (num(set.actualReps) ?? 0) * (num(set.actualWeight) ?? 0), 0);
   return {
     currentExercise: input.exercises[input.exerciseIndex]?.name ?? '',
-    lastSetWeight: last ? num(last.actualWeight) : null,
-    lastSetReps: last ? num(last.actualReps) : null,
-    elapsedMinutes: Math.floor(input.elapsedSeconds / 60),
     completedSets: done.length,
     totalSets: sets.length,
     totalVolume: Math.round(totalVolume),
@@ -39,32 +34,16 @@ function snapshotOf(input: LivePublishInput): SessionSnapshot & { completedSets:
 
 /**
  * Mirrors the in-progress session into `live_workout_sessions` so ChatGPT can
- * read it over MCP, and surfaces any cue the assistant armed for this session.
+ * read it over MCP.
  */
 export function useLiveWorkoutSession(input: LivePublishInput) {
   const { user } = useAuth();
-  const [triggers, setTriggers] = useState<WorkoutTrigger[]>([]);
-  const [cue, setCue] = useState<WorkoutTrigger | null>(null);
-  const seen = useRef<Set<string>>(new Set());
   const lastPayload = useRef<string>('');
   // Once a session is ended, a late tick must not republish it as active.
   const endedRef = useRef(false);
   const publishChain = useRef<Promise<unknown>>(Promise.resolve());
 
   const { active } = input;
-
-  // Load the cues the assistant set, and refresh them periodically while training.
-  useEffect(() => {
-    if (!user || !active) return;
-    let cancelled = false;
-    const load = async () => {
-      const { data } = await supabase.from('workout_triggers').select('*').eq('user_id', user.id).eq('status', 'active');
-      if (!cancelled) setTriggers((data as unknown as WorkoutTrigger[]) ?? []);
-    };
-    load();
-    const id = window.setInterval(load, 30_000);
-    return () => { cancelled = true; window.clearInterval(id); };
-  }, [user, active]);
 
   // Publish the session snapshot (throttled by payload equality).
   useEffect(() => {
@@ -99,26 +78,6 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     });
   }, [user, active, input]);
 
-  // Evaluate cues after every state change.
-  useEffect(() => {
-    if (!active || cue || !triggers.length) return;
-    const snap = snapshotOf(input);
-    const fired = evaluateTriggers(triggers, snap).find(t => !seen.current.has(t.id));
-    if (!fired) return;
-    seen.current.add(fired.id);
-    setCue(fired);
-    void supabase.from('workout_triggers').update({
-      status: fired.repeat_mode === 'always' ? 'active' : 'fired',
-      fired_at: new Date().toISOString(),
-      fired_count: (fired.fired_count ?? 0) + 1,
-    }).eq('id', fired.id);
-  }, [active, cue, triggers, input]);
-
-  const dismissCue = useCallback(() => {
-    if (cue) void supabase.from('workout_triggers').update({ acknowledged_at: new Date().toISOString() }).eq('id', cue.id);
-    setCue(null);
-  }, [cue]);
-
   const endSession = useCallback(async () => {
     if (!user) return;
     endedRef.current = true;
@@ -127,5 +86,5 @@ export function useLiveWorkoutSession(input: LivePublishInput) {
     lastPayload.current = '';
   }, [user]);
 
-  return { cue, dismissCue, endSession };
+  return { endSession };
 }

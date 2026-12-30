@@ -4,7 +4,7 @@ import { sessionExerciseType } from '@/lib/exerciseLibrary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Box, Button, Checkbox, Dialog, DialogContent, IconButton, TextField, Typography } from '@mui/material';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Dumbbell, Gauge, ListChecks, MessageSquare, Pause, Pencil, Play, RefreshCw, SkipForward, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Dumbbell, Gauge, ListChecks, Pause, Pencil, Play, RefreshCw, SkipForward, X } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MuiCard } from '@/components/ui/MuiCard';
 import { ExerciseReview } from '@/components/workout/ExerciseReview';
@@ -212,10 +212,10 @@ export default function AdaptiveWorkout() {
   useEffect(() => { if (stage === 'prepare') return; const blockNavigation = (event: Event) => { event.preventDefault(); setPendingPath((event as CustomEvent<{ path?: string }>).detail?.path ?? null); setExitOpen(true); }; window.addEventListener('reptrack-request-leave-session', blockNavigation); return () => window.removeEventListener('reptrack-request-leave-session', blockNavigation); }, [stage]);
 
   // Mirror the running session to the backend so an assistant can read it over
-  // MCP, and surface any cue it sends back.
+  // MCP.
   // Stable identity: the clock is bucketed to 15s so publishing does not re-run every tick.
   const liveInput = useMemo(() => ({ active: stage === 'train' && workoutExercises.length > 0, date: localDateKey(), day: dayKey, dayName: sessionName, exercises: workoutExercises, exerciseIndex, setIndex, elapsedSeconds: Math.floor(elapsedSeconds / 15) * 15, startedAt: sessionStartedAt?.toISOString() ?? null }), [stage, workoutExercises, dayKey, sessionName, exerciseIndex, setIndex, elapsedSeconds, sessionStartedAt]);
-  const { cue, dismissCue, endSession } = useLiveWorkoutSession(liveInput);
+  const { endSession } = useLiveWorkoutSession(liveInput);
 
   const toggle = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, name: string) => setter(old => { const next = new Set(old); if (next.has(name)) next.delete(name); else next.add(name); return next; });
   const startWarmup = (readiness: ReadinessBand = band) => { setSessionStartedAt(previous => previous || new Date()); setBand(readiness); const availablePrep = adaptSession(PPL_PROGRAM[key], readiness).exercises.filter(ex => prepPhases.includes(ex.phase)); const exercises = availablePrep.filter(exercise => selectedPrep.has(exercise.name)).map((exercise, index) => ({ name: exercise.name, category: exercise.phase, sort_order: index, exerciseType: exercise.timed ? 'timed' : 'bodyweight', sets: Array.from({ length: exercise.sets }, (_, set) => ({ setNumber: set + 1, targetWeight: '', targetReps: exercise.reps, actualWeight: '', actualReps: exercise.reps.match(/\d+/)?.[0] || '', targetTime: exercise.timed ? Number(exercise.reps.match(/\d+/)?.[0]) : undefined, completed: false })) } as WorkoutExercise)); setWarmupExercises(exercises); setWarmupIndex(0); setSetIndex(0); setStage(exercises.length ? 'warmup' : 'train'); };
@@ -236,9 +236,6 @@ export default function AdaptiveWorkout() {
   if (loading) return null; if (!user) return <Navigate to="/signin" replace/>;
   return <MainLayout><Box sx={{ maxWidth: 680, mx: 'auto', minHeight: 'calc(100dvh - 128px)', pb: 2, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
     {sessionStartedAt && stage !== 'prepare' && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}><Button size="small" startIcon={<ArrowLeft size={16}/>} onClick={() => setExitOpen(true)} sx={{ px: 0, color: 'text.secondary' }}>Back</Button><Button size="small" startIcon={pauseStartedAt ? <Play size={14}/> : <Pause size={14}/>} onClick={togglePause} sx={{ color: 'text.secondary' }}>{pauseStartedAt ? 'Resume' : 'Pause'} · {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}</Button></Box>}
-    {stage === 'train' && cue && <Box sx={{ display: 'grid', gap: 1 }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 1.75, borderRadius: '12px', border: 1, borderColor: 'primary.main', bgcolor: 'action.hover' }}><MessageSquare size={18} style={{ marginTop: 2, flexShrink: 0 }}/><Box sx={{ flex: 1, minWidth: 0 }}><Typography variant="overline" color="text.secondary">Coach cue</Typography><Typography variant="body2">{cue.message}</Typography></Box><Button size="small" onClick={dismissCue}>Got it</Button></Box>
-    </Box>}
     {stage === 'prepare' && <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
       <Box component="section">
         <Box component="header" sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 2 }}>
