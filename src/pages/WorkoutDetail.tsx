@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { ChevronRight } from 'lucide-react';
 import { LoadError, PageSkeleton } from '@/components/dataroom/DataroomStates';
 import { Figures, type Figure } from '@/components/dataroom/Figures';
 import { Section } from '@/components/dataroom/Section';
@@ -14,17 +13,14 @@ import type { DraftWorkout } from '@/hooks/useDraftWorkout';
 import { useKeptPlace, useWayBack } from '@/hooks/useReturn';
 import { useWorkoutDetails, type StoredWorkout } from '@/hooks/useWorkoutDetails';
 import { useWorkoutsBefore } from '@/hooks/useWorkoutsBefore';
-import { formatDay, formatFullDay, formatMinutes, formatNumber } from '@/lib/dataroom/format';
-import { workoutPath } from '@/lib/dataroom/lifts';
+import { formatDay, formatFullDay, formatMinutes, formatNumber, plural } from '@/lib/dataroom/format';
 import { parseDateKey } from '@/lib/dateKey';
 import { assistingMuscles, trainedMuscles } from '@/lib/sessionMuscles';
-import { byExercise, closestWorkout, formatDifference, liftedKg, onlyIn, readSet, reviewLifts, summariseLifts, type DoneLift, type Start } from '@/lib/workoutComparison';
+import { byExercise, formatDifference, liftedKg, readSet, reviewLifts, sinceLastTime, summariseLifts, type DoneLift, type Start } from '@/lib/workoutComparison';
 
 const SessionMuscles = lazy(() => import('@/components/avatar/SessionMuscles').then(file => ({ default: file.SessionMuscles })));
 
 const HISTORY = '/app/dataroom/history';
-/** "A", "A and B", "A, B and C" */
-const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** A workout as this page reads it, whether it is stored or still waiting on the device. */
 interface Session extends Start { name: string; minutes: number; kcal: number | null; isSkipped: boolean; lifts: DoneLift[] }
@@ -97,9 +93,9 @@ interface SessionViewProps {
 function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
   const navigate = useNavigate();
   const { earlier, bodyweight, isMissing, refetch } = useWorkoutsBefore(session);
-  const { lifts, note, against } = useMemo(() => {
+  const { lifts, note, since } = useMemo(() => {
     const reviewed = reviewLifts(session.lifts, earlier ?? [], bodyweight);
-    return { lifts: reviewed, note: earlier ? summariseLifts(reviewed) : undefined, against: earlier && closestWorkout(session.lifts.map(lift => lift.name), earlier) };
+    return { lifts: reviewed, note: earlier ? summariseLifts(reviewed) : undefined, since: earlier && sinceLastTime(reviewed, bodyweight) };
   }, [session, earlier, bodyweight]);
 
   const muscles = useMemo(() => trainedMuscles(session.lifts), [session]);
@@ -108,14 +104,11 @@ function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
   const year = session.date.slice(0, 4);
   const dayOf = (date: string) => (date.startsWith(year) ? formatDay(date) : formatFullDay(date));
 
-  const setCount = (done: DoneLift[]) => done.reduce((sum, lift) => sum + lift.sets.length, 0);
-  const sets = setCount(session.lifts), kg = liftedKg(lifts, bodyweight);
-  const then = against ? dayOf(against.date) : '';
-  const missing = against ? onlyIn(against, session.lifts.map(lift => lift.name)) : [];
+  const sets = session.lifts.reduce((sum, lift) => sum + lift.sets.length, 0), kg = liftedKg(lifts, bodyweight);
   const figures: Figure[] = [
-    ...(session.minutes ? [{ label: 'Time', value: formatMinutes(session.minutes), detail: against?.minutes ? formatDifference(session.minutes - against.minutes, then, 'min') : undefined }] : []),
-    { label: sets === 1 ? 'Set' : 'Sets', value: formatNumber(sets), detail: against ? formatDifference(sets - setCount(against.lifts), then) : undefined },
-    ...(kg ? [{ label: 'Lifted in total', value: `${formatNumber(kg)} kg`, detail: against ? formatDifference(kg - liftedKg(against.lifts, bodyweight), then, 'kg') : undefined }] : []),
+    ...(session.minutes ? [{ label: 'Time', value: formatMinutes(session.minutes) }] : []),
+    { label: sets === 1 ? 'Set' : 'Sets', value: formatNumber(sets), detail: since ? formatDifference(since.sets) : undefined },
+    ...(kg ? [{ label: 'Lifted in total', value: `${formatNumber(kg)} kg`, detail: since ? formatDifference(since.kg, 'kg') : undefined }] : []),
     ...(session.kcal ? [{ label: 'Burned', value: `${formatNumber(session.kcal)} kcal`, detail: 'Estimate' }] : []),
   ];
 
@@ -142,13 +135,10 @@ function SessionView({ session, isJustDone, kept, onEdit }: SessionViewProps) {
       ) : (
         <>
           <Figures items={figures} />
-          {against && (
-            <div className="mt-1">
-              {missing.length > 0 && <p className="type-caption mt-2 text-pretty">{then} also had {listed(missing)}.</p>}
-              <Link to={workoutPath(against.id)} className="inline-flex min-h-11 items-center gap-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                Open {against.name}, {then}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-              </Link>
-            </div>
+          {since && (
+            <p className="type-caption mt-2 text-pretty">
+              Each exercise is compared with the last time you did it.{since.leftOut > 0 && ` ${plural(since.leftOut, 'exercise')} with nothing to compare ${since.leftOut === 1 ? 'is' : 'are'} left out of the differences.`}
+            </p>
           )}
           {isMissing && (
             <div className="surface-card mt-4 flex items-center justify-between gap-3 p-4">

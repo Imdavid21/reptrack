@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineRows } from './avatar/timelineRows';
-import { byExercise, closestWorkout, describeSet, formatDifference, lastTimes, liftedKg, readSet, reviewLifts, summariseLifts, workoutsBefore, type DoneSet, type DoneWorkout } from './workoutComparison';
+import { byExercise, describeSet, formatDifference, lastTimes, liftedKg, readSet, reviewLifts, sinceLastTime, summariseLifts, workoutsBefore, type DoneSet, type DoneWorkout } from './workoutComparison';
 
 const set = (weight: number, reps: number, setting?: string): DoneSet => ({ weight, reps, ...(setting && { setting }) });
 /** Workouts from the latest to the earliest, each a list of lifts. */
@@ -37,20 +37,6 @@ describe('reading rows', () => {
     const before = workoutsBefore(sessions[0], sessions, [row('morning', 9, 2), row('morning', 12, 1), row('older', 5, 1), row('night', 1, 1), row('this', 1, 1), row('skipped', 1, 1)]);
     expect(before.map(workout => workout.id)).toEqual(['morning', 'older']);
     expect(before[0]).toMatchObject({ minutes: 50, lifts: [{ name: 'Dips', sets: [{ reps: 12 }, { reps: 9 }] }] });
-  });
-});
-
-describe('the workout to hold the totals against', () => {
-  const lifts = ['Bench Press', 'Lateral Raises', 'Dips'];
-  it('is the latest one made of mostly the same lifts, whatever it was called', () => {
-    const before = history({ 'Leg Press': some }, { 'Bench Press': some, 'Lateral Raises': some, 'Leg Press': some }, { 'Bench Press': some, 'Lateral Raises': some, Dips: some });
-    expect(closestWorkout(lifts, before)?.id).toBe('w1');
-  });
-  it('is the nearest one when none is mostly the same, and nothing when no lift is shared', () => {
-    const long = { 'Leg Press': some, 'Leg Extension': some, 'Barbell Row': some, 'Hammer Curl': some, Plank: some };
-    expect(closestWorkout(lifts, history({ ...long, Dips: some }, { ...long, Dips: some, 'Bench Press': some }))?.id).toBe('w1');
-    expect(closestWorkout(lifts, history(long))).toBeNull();
-    expect(closestWorkout(lifts, [])).toBeNull();
   });
 });
 
@@ -121,7 +107,13 @@ describe('the sum of it', () => {
     expect(summariseLifts(reviewLifts([lift('Leg Press', 0)], before, 80))).toMatch(/Nothing here can be measured/);
   });
   it('writes differences with their unit', () => {
-    expect([formatDifference(33, 'Dec 4', 'min'), formatDifference(-425.4, 'Dec 4', 'kg'), formatDifference(0.2, 'Dec 4'), formatDifference(2, 'Dec 4'), formatDifference(-5, 'Dec 4')])
-      .toEqual(['33 min more than Dec 4', '425 kg less than Dec 4', 'Same as Dec 4', '2 more than Dec 4', '5 fewer than Dec 4']);
+    expect([formatDifference(33, 'min'), formatDifference(-425.4, 'kg'), formatDifference(0.2), formatDifference(2), formatDifference(-5)])
+      .toEqual(['33 min more than last time', '425 kg less than last time', 'Same as last time', '2 more than last time', '5 fewer than last time']);
+  });
+  it('compares totals exercise by exercise, leaving out what is new', () => {
+    // Leg Press was last 100 × 8, Barbell Row 60 × 8 in a different session from nothing else here.
+    const now = reviewLifts([lift('Leg Press', 110), lift('Barbell Row', 55), lift('Cable Crunch', 30)], before, 80);
+    expect(sinceLastTime(now, 80)).toEqual({ sets: 0, kg: 40, leftOut: 1 });
+    expect(sinceLastTime(reviewLifts([lift('Cable Crunch', 30)], before, 80), 80)).toBeNull();
   });
 });

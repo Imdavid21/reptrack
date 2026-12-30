@@ -64,22 +64,6 @@ export function workoutsBefore(workout: Start, sessions: TimelineRows['workouts'
     }));
 }
 
-/**
- * The earlier workout to hold the totals against: the latest one made of mostly the same lifts, or else the one that comes
- * closest. Sessions are renamed over time, so their names do not decide.
- */
-export function closestWorkout(names: string[], earlier: DoneWorkout[]): DoneWorkout | null {
-  const lifts = new Set(names.map(identity));
-  let closest: DoneWorkout | null = null, most = 0;
-  for (const workout of earlier) {
-    const shared = workout.lifts.filter(lift => lifts.has(identity(lift.name))).length;
-    const overlap = 2 * shared / (lifts.size + workout.lifts.length);
-    if (overlap >= 0.5) return workout;
-    if (overlap > most) { closest = workout; most = overlap; }
-  }
-  return closest;
-}
-
 export interface Baseline extends DoneLift {
   workoutId: string;
   date: string;
@@ -177,17 +161,24 @@ export const liftedKg = (lifts: DoneLift[], bodyweight: number) => lifts.reduce(
   return kind === 'timed' ? sum : sum + lift.sets.reduce((kg, set) => kg + countedLoad(kind, set.weight, bodyweight) * set.reps, 0);
 }, 0);
 
-/** "24 min less than Dec 22", "5 fewer than Dec 22", "Same as Dec 22" */
-export function formatDifference(amount: number, then: string, unit = ''): string {
+/** "5 more than last time", "425 kg less than last time" */
+export function formatDifference(amount: number, unit = ''): string {
   const by = Math.round(amount);
-  if (!by) return `Same as ${then}`;
-  const size = `${formatNumber(Math.abs(by))}${unit && ` ${unit}`}`;
-  return `${size} ${by > 0 ? 'more' : unit ? 'less' : 'fewer'} than ${then}`;
+  if (!by) return 'Same as last time';
+  return `${formatNumber(Math.abs(by))}${unit && ` ${unit}`} ${by > 0 ? 'more' : unit ? 'less' : 'fewer'} than last time`;
 }
 
-/** The exercises of the earlier workout that this one did not have: most of why its totals differ. */
-export const onlyIn = (earlier: DoneWorkout, names: string[]) =>
-  earlier.lifts.map(lift => lift.name).filter(name => !names.some(other => isSameExercise(name, other)));
+/**
+ * Sets and kilos against last time, exercise by exercise: each against the last time it, or a lift whose load compares,
+ * was done. Exercises with nothing like that are left out of both sides. Null when that is all of them.
+ */
+export function sinceLastTime(lifts: LiftReview[], bodyweight: number): { sets: number; kg: number; leftOut: number } | null {
+  const matched = lifts.flatMap(lift => (lift.last && lift.last.kind !== 'related' ? [{ now: lift, then: lift.last }] : []));
+  if (!matched.length) return null;
+  const sum = (side: DoneLift[]) => ({ sets: side.reduce((n, lift) => n + lift.sets.length, 0), kg: liftedKg(side, bodyweight) });
+  const now = sum(matched.map(pair => pair.now)), then = sum(matched.map(pair => pair.then));
+  return { sets: now.sets - then.sets, kg: now.kg - then.kg, leftOut: lifts.length - matched.length };
+}
 
 /** "Since last time: 4 up, 1 the same, 3 down. 2 new bests." */
 export function summariseLifts(lifts: LiftReview[]): string {
